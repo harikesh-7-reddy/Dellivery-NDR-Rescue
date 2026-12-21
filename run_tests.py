@@ -46,7 +46,11 @@ def main():
     if opt.live:
         groups.append(("Carrier", ["live_tests.py", "--replay"]))
     if opt.url:
-        groups.append(("Deployment", ["deploy_ndr_rescue.py", "--verify", opt.url]))
+        from upgrade_ndr_rescue import URL
+
+        if opt.url.rstrip("/") != URL:
+            parser.error("Use the configured private app")
+        groups.append(("Deployment", ["upgrade_ndr_rescue.py", "--verify"]))
     failed = []
     for title, params in groups:
         print("\n==", title, "==", flush=True)

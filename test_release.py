@@ -1,83 +1,69 @@
 """Deployment unit checks without a cloud account or billable resources."""
 
-import tempfile, os, unittest, secrets, json, tomllib
+import unittest
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch, Mock
-import deploy_ndr_rescue as deploy
+from unittest.mock import patch
+import upgrade_ndr_rescue as deploy
 import agent
 from datetime import date
 
 
 class Release(unittest.TestCase):
     def test_deploy_plan(self):
-        self.enterContext(patch("builtins.print"))
-        root = Path.cwd()
-        with tempfile.TemporaryDirectory() as temp:
-            self.enterContext(patch.object(deploy, "HOME", Path(temp)))
-            self.enterContext(patch.object(deploy, "STATE", Path(temp) / "config.json"))
-            state = deploy.settings()
-            state.update(TMS_API_KEY=secrets.token_hex(16))
-            args = SimpleNamespace(public_eval=False, org="personal", region=None)
-            Path(temp, "fly.toml").write_bytes((root / "fly.toml").read_bytes())
-            try:
-                os.chdir(temp)
-                with (
-                    patch.object(deploy, "cli", return_value="fly"),
-                    patch.object(deploy, "smoke") as smoke,
-                    patch.object(
-                        deploy, "execute", return_value=Mock(stdout="[]")
-                    ) as calls,
-                    patch("builtins.input", return_value="DEPLOY"),
-                ):
-                    deploy.deploy(state, args)
-                    self.assertTrue(state["volume"])
-                    self.assertFalse(state["public"])
-                    self.assertEqual(smoke.call_count, 1)
-                    rendered = Path("fly.local.toml").read_text()
-                    config = tomllib.loads(rendered)
-                    self.assertEqual(config["mounts"][0]["destination"], "/data")
-                    self.assertEqual(
-                        config["http_service"]["auto_stop_machines"], "off"
-                    )
-                    for call in calls.call_args_list:
-                        for name in ("ADMIN_TOKEN", "APP_SECRET", "TMS_API_KEY"):
-                            self.assertNotIn(state[name], str(call.args) + rendered)
-                    self.assertIn(
-                        "PUBLIC_MODE=false",
-                        next(
-                            x.kwargs["input"]
-                            for x in calls.call_args_list
-                            if "input" in x.kwargs
-                        ),
-                    )
-                    calls.reset_mock()
-                    calls.return_value = Mock(stdout=json.dumps([{"name": "ndr_data"}]))
-                    deploy.deploy(state, args)
-                    self.assertFalse(
-                        any("create" in x.args[0] for x in calls.call_args_list)
-                    )
-            finally:
-                os.chdir(root)
+        calls = []
+
+        def fake(cmd, capture=False, cwd=None):
+            calls.append(cmd)
+            if "config" in cmd:
+                return Path("fly.toml").read_text()
+            if "snapshots" in cmd:
+                if "create" in cmd:
+                    return None
+                if any("create" in c for c in calls):
+                    return '[{"ID":"vs_new","Status":"created"}]'
+                return "[]"
+            if "volumes" in cmd:
+                return '[{"ID":"vol_ok","Region":"sin","Name":"ndr_data","AttachedMachineID":"machine1"}]'
+            if "deploy" in cmd:
+                self.assertIn("--update-only", cmd)
+                self.assertIn("--ha=false", cmd)
+                self.assertTrue((cwd / "migrations/002.sql").exists())
+                self.assertFalse((cwd / "data").exists())
+                self.assertFalse((cwd / ".env").exists())
+                self.assertTrue(any("snapshots" in c and "create" in c for c in calls))
+                return None
+            self.fail("Unexpected cloud operation")
+
+        with (
+            patch.object(deploy, "cli", return_value="fly"),
+            patch.object(deploy, "execute", side_effect=fake),
+            patch.object(
+                deploy, "smoke", return_value={"total": 2, "ids": []}
+            ) as smoke,
+            patch("builtins.print"),
+        ):
+            deploy.deploy(Path.cwd(), "private")
+        self.assertEqual(smoke.call_count, 2)
+        self.assertFalse(
+            any("secrets" in c or "apps" in c or "private" in c for c in calls)
+        )
+        self.assertEqual(sum("deploy" in c for c in calls), 1)
 
     def test_never_verify_unrelated_target(self):
         with self.assertRaises(RuntimeError):
-            deploy.smoke(
-                "https://unrelated.invalid", {"app": "ndr-rescue-123456789abc"}
-            )
+            deploy.smoke("https://unrelated.invalid", "private")
 
     def test_public_needs_confirmation(self):
+        raw = (
+            Path("fly.toml")
+            .read_text()
+            .replace("[env]", '[env]\n  PUBLIC_MODE = "true"')
+        )
         with (
-            patch.object(deploy, "cli", return_value="fly"),
-            patch.object(deploy, "execute") as calls,
-            patch("builtins.input", return_value="NO"),
+            patch.object(deploy, "execute", return_value=raw),
             self.assertRaises(RuntimeError),
         ):
-            deploy.deploy(
-                {"app": "ndr-rescue-123456789abc"},
-                SimpleNamespace(public_eval=True, region=None),
-            )
-        calls.assert_not_called()
+            deploy.remote_config("fly")
 
     def test_weekday_and_payment_language(self):
         s = dict(status="open", reason="COD_NOT_READY", language="en")
