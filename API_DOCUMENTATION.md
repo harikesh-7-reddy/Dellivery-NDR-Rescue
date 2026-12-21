@@ -19,12 +19,13 @@ Send the returned ID unchanged. A separate positive message triggers the carrier
 |---|---|
 | GET /health | Database readiness and evaluation visibility |
 | POST /api/login and /api/logout | Send {"token":"your generated token"} or {} respectively |
+| POST /api/inbox | Operator JSON body with workspace demo or sandbox, status, search and page. Search also checks encrypted customer names. Prefer this route for names. |
 | GET /api/overview | workspace all, demo or sandbox. Optional status, search and page. 40 summaries per page. Metrics cover the workspace. |
 | GET /api/list and /api/cases/{i} | Paged legacy detail list of 50 or one owned conversation |
-| POST /api/demo | Optional reason, language and brand. No TMS mutation. |
+| POST /api/demo | Optional reason, language, customer_name and brand. No TMS mutation. |
 | POST /api/chat/{i} | Operator tests a customer turn with text. Sandbox writes are real. |
 | POST /api/takeover/{i} | {} to take over, {"text":"May I help?"} to reply, {"resume":true} to resume |
-| GET /api/brand?name=Demo and POST /api/brand | POST expects name, tone friendly or direct, languages from en, hi, hinglish, ta and actions from reattempt, address_update, prepaid, rto |
+| GET /api/brand?name=Demo and POST /api/brand | POST expects name, tone friendly or direct, languages from en, hi, hinglish, ta, te and actions from reattempt, address_update, prepaid, rto |
 | POST /api/link/{i} | Returns a fragment for a scoped chat. Never share it publicly. |
 | GET and POST /api/customer | Pass the chat capability in X-Chat-Token. POST accepts text. Returns only that chat. |
 
@@ -46,3 +47,9 @@ The supplied problem, brief and transcript define two hook paths and TMS contrac
 
 Polling was selected from the two permitted ingestion options. There is no webhook endpoint.
 
+
+## Retry identity and visibility
+
+The two evaluator schemas remain unchanged. The desk and customer client also send an optional Idempotency-Key header for mutations. A message_id body field is accepted where the header is absent. Reuse the same ID only when retrying the same intent. The same text with a new ID is a new turn. Without an ID, identical free-text requests cannot be distinguished reliably. Terminal-state and carrier deduplication still protect write-backs. Headers are scoped by case and customer or operator role. A conflicting reuse returns 409. Scoped chat tokens never authorize the operator view.
+
+Login uses the existing operator token, returns an HttpOnly cookie with eight-hour expiry and honors server-side logout. A login source is limited to ten attempts per minute within the running process. Public self-registration and separate evaluator identities are outside the supplied brief. The deployment is private. After an owner-approved change, an external evaluator would supply the sandbox key and opaque conversation ID to the two competition routes.

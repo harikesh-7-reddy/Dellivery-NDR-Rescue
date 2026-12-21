@@ -10,7 +10,7 @@ Show a failed cash delivery. Choose COD_NOT_READY in the desk and send “Cash n
 2. `agent.step` interprets the message. `policy.py` contains language templates and brand constraints. A draft holds incomplete fields. A pending proposal holds exactly what the customer must confirm. Test what happens if the customer changes a slot.
 3. `engine.process` turns a confirmed action into an encrypted SQLite job. `dispatch` calls `TMS.write`. Show `storage.py` and `migrations/001.sql`. The carrier action and database commit cannot share a transaction. A stable idempotency key bridges the failure window.
 4. Open `test_workflow.py` for concurrent confirmations, restart recovery and STOP. Show `live_tests.py` for carrier evidence and `evaluate.py` for fixed-date offline labels. Explain why each answers a different question.
-5. For hosting, `deploy_ndr_rescue.py` prepares one Fly Machine with a volume. `container_start.py` drops privileges. `voice.py` is consent-gated and has only a substitute-provider test.
+5. For hosting, `upgrade_ndr_rescue.py` checks the existing Singapore volume, requires a completed backup and updates the existing Machine. `container_start.py` drops privileges. `voice.py` is consent-gated and has only a substitute-provider test.
 
 ## Twenty-minute practice
 
@@ -67,7 +67,7 @@ Use three minutes for the workflow, five for a demo, five for the failing-write 
 
 ### Safety, testing and rollout
 
-39. **What does the browser store?** An HttpOnly operator cookie or a single-chat URL fragment. It never receives the polling key.
+39. **What does the browser store?** An eight-hour HttpOnly operator cookie or a single-chat URL fragment. Logout revokes the server session. It never receives the polling key.
 40. **What is encrypted?** Conversation state, chat messages, credentials and queued payloads. Limited metadata such as AWB remains accessible to the database owner.
 41. **Why fingerprint customers?** A keyed digest of a normalized number lets STOP follow the customer without storing a searchable raw phone list. Missing phone numbers limit matching.
 42. **How do you prevent prompt injection?** Customer text cannot supply executable code, endpoint names or authorization. Only fixed actions are dispatched.
@@ -80,3 +80,9 @@ Use three minutes for the workflow, five for a demo, five for the failing-write 
 49. **What would you measure in week one?** Contact delay, response, real delivered outcomes, wrong slots, duplicate actions, opt-out breaches, handoff backlog and spend. Compare similar holdout shipments.
 50. **What would you change for a larger rollout?** Add secure customer link delivery, a delivered-status feed, multi-operator audit identities, revocable sessions, managed shared storage and observed language failure cases.
 
+
+## Explain the upgrade by tracing one example
+
+An operator chooses Demo or TMS sandbox. Search and counts are scoped to that workspace. A posted chat, a customer reply and a final delivery are three different observations. One confirmed recovery in 2,003 posted conversations is 0.0499%. With 2,009 outgoing posts at ₹0.30, the estimate is ₹602.70 per rescue. That is a worked example, not a verified count of a private cloud database.
+
+Trace the request ID from static/desk.js into engine.receipt_for. A retry uses the same key. A new customer turn gets a different key, even when the text matches. Partial address and date fields may survive takeover, but an old approval cannot authorize a write on return. Show the Hindi, Hinglish, Tamil and Telugu cases in test_inbox.py. Explain how the protected pre-v2 database copy complements the Fly snapshot and why a failed snapshot prevents deployment.

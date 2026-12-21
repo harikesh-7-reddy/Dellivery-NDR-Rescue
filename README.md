@@ -4,12 +4,11 @@ A FastAPI service that helps the delivery desk contact customers after a failed 
 
 ## Start on Windows
 
-1. Extract this ZIP. Use Python 3.12 x64 with the Python launcher. Run `setup.cmd` for local testing or `py -3.12 deploy_ndr_rescue.py` for a private Fly deployment. Python 3.11–3.14 is accepted. This release was tested on 3.12.
-2. Setup prepares a virtual environment, installs pinned packages, finds Chrome or Edge or installs Playwright Chromium, initializes SQLite and runs `run_tests.py`. Use `--check` for setup and local tests only.
-3. Open the printed URL. Copy the content of `%USERPROFILE%\.ndr-rescue\operator-token.txt` into **Operator token**. There is no shared password. Private customer links work as bearer credentials. Share them only with the intended customer.
-4. Select **New demo shipment**, send “tomorrow afternoon” on a day when tomorrow is allowed, then “yes”. Inspect the timeline, refresh, and try takeover or STOP on another case. **TMS sandbox** shows the configured tenant. Its confirmed actions change sandbox data.
+Extract the private ZIP. In its NDR-Rescue folder, run `py -3.12 upgrade_ndr_rescue.py` from the computer authorized for the existing private Fly application. The updater tests the code, validates the Singapore volume, snapshots it and redeploys the same application. It preserves cloud credentials and does not create a new service. See DEPLOYMENT_GUIDE.md before running it. The current production login uses the existing operator token in `%USERPROFILE%\.ndr-rescue\operator-token.txt` or the existing deployment settings. No universal login exists.
 
-Local mode uses a fresh demo workspace unless a sandbox key exists. To start polling immediately, set TMS_API_KEY before the first setup. The cloud wizard creates a tenant if missing. For repeat installs, the saved state takes precedence. The data directory belongs to the user, outside Git.
+For a local test use `setup.cmd`, then enter the local token from `%USERPROFILE%\.ndr-rescue\inbox-local\operator-token.txt`. This local demo is separate from Fly. Run `py -3.12 upgrade_ndr_rescue.py --check` for QA only. Python 3.12 is recommended. Use the first install with network access to obtain dependencies.
+
+In Demo choose the reason and language, optionally set a customer alias and brand in the sliders menu, then choose New demo. Try “I am at work, come tomorrow evening” on a day when tomorrow is allowed. Correct it to “actually morning”, then confirm. Refresh the timeline. Use a new chat for STOP or takeover. Only sandbox confirmations can change external test records. The Analytics page separates workspaces and labels estimated costs.
 
 ## Manual setup
 
@@ -37,5 +36,9 @@ Save these generated values privately before stopping the process. Changing APP_
 
 ## Feature status and AI usage
 
-Polling, durable write-back, serviceability, multilingual confirmation, reminders, takeover, scoped chat, brand controls and estimated costs are implemented. Live carrier tests use the sandbox. The phone adapter is consent-gated and tested with a substitute provider. No hosted URL has been verified. See REQUIREMENTS_MATRIX.md, PROJECT_STATUS.md and TEST_REPORT.md. AI assisted with coding, tests, debugging and documentation. AI_USAGE_LOG.md describes the division of work. Review and understand every file before attesting to authorship.
+Polling, durable write-back, serviceability, multilingual confirmation, reminders, takeover, scoped chat, brand controls and estimated costs are implemented. Live carrier tests use the sandbox. The phone adapter is consent-gated and tested with a substitute provider. The existing private host was reachable. This upgrade still needs owner-authorized installation and live verification. See REQUIREMENTS_MATRIX.md, PROJECT_STATUS.md and TEST_REPORT.md. AI assisted with coding, tests, debugging and documentation. AI_USAGE_LOG.md describes the division of work. Review and understand every file before attesting to authorship.
 
+
+## Current release
+
+The upgrade adds Telugu alongside English, Hinglish, Hindi and Tamil. It includes request receipts, session revocation, automatic v1 backups and the three-pane Recovery Inbox. The setup and update scripts preserve separation between the local demo and the existing cloud app. Test logs and open external checks are in TEST_REPORT.md and TEST_CASES.csv. Git clones must use import_pilot.py with the authorized original ZIP before running dataset tests. The public-source bundle excludes client documents and fixtures.

@@ -1,23 +1,21 @@
-# Execution report • 21 December 2026
+# Upgrade test report · 21 December 2026
 
-The release was exercised on Linux, Python 3.12.16 and headless Chromium 158. The pinned requirements installed in an isolated environment. pip check found no broken requirements. The application ran under uvicorn for the browser checks. See docs/test-evidence.txt for the test names and captured output with machine paths removed.
+The release register in TEST_CASES.csv has **84 passed, 0 failed and 5 blocked** entries. The two dataset tests each count as one entry. Rows, turns and nested assertions do not add to the register count. Evidence is in docs/test-evidence.txt and the referenced test functions. Historical deployment and prior carrier checks are excluded from these counts.
 
-| Check | Passed | Failed | Evidence and boundary |
-|---|---:|---:|---|
-| Unit, API, integration and release tests | 41 | 0 | Original 14 plus 23 workflow and 4 release checks. Includes authorization, brand rules, session boundaries, PII storage, invalid dates, injections, unsupported pins, concurrent confirmations, timeout replay, opt-outs and cost. CLI planning uses a substitute Fly CLI. |
-| Offline outcomes | 300 | 0 | Supplied English, Hinglish, Hindi and Tamil turns. Fixed Monday 21 December 2026, offline tool calls. Checks expected action count, slots, address fields, invalid first pin, payment mode and unanswered handoffs. |
-| Pilot ingestion | 2,000 | 0 | Parsed and compared with the original after removing personal fields. Imported via the poller with a substitute feed. Four repeated rows suppressed and two malformed inputs skipped. |
-| Browser scenarios | 4 | 0 | Desktop, mobile customer, mobile desk and process restart. Real local HTTP. Isolated temporary database and fresh browser context. |
-| Real carrier action scenarios | 5 | 0 | TestClient exercised the eval routes against a disposable live sandbox tenant. Each action produced one matching timeline entry despite a repeated message. |
-| Real retry and pagination scenario | 1 | 0 | Read 51 distinct records across pages. Locally discarded a successful carrier reply. Two successful POSTs with one key resulted in one reschedule. |
-| Real background feed scan | 1 | 0 | 1,997 open rows on the already exercised sandbox tenant and zero invalid rows. This is separate from the supplied 2,000-row fixture. |
-| Unattended timer scenario | 1 | 0 | A local demo on accelerated timers in a separate worker reached human status after an opening and one reminder. No open browser. |
+| Scope | Result on this upgrade |
+|---|---|
+| Automated Python tests | 72 passed, comprising 41 retained or adapted checks and 31 new cases. Includes endpoint contracts, concurrent actions, migrations, brand rules, consent, invalid input, injection, retry and session handling. |
+| Pilot | All 300 offline gold conversations passed. Original samples matched the supplied copy. All 2,000 NDRs matched after redaction and were imported through a substituted feed. Four duplicates and two invalid records were ignored. |
+| Browser | Five groups passed in real headless Chromium against temporary local uvicorn processes. Desktop, mobile guest, mobile desk, tablet and restart. Included invalid login, profile sign-out, chat rendering, filters, analytics separation, policy changes, takeover and STOP. |
+| Carrier | Three live checks passed on a fresh disposable sandbox tenant. Read 51 distinct records across pages, verified a serviceable pincode and checked a confirmed reattempt against its shipment timeline after repeated confirmation. Only one live shipment was changed. Other writes, injected failures and provider calls were verified locally using substitutes in this release. |
+| Existing deployment | Two baseline checks passed. The root and health endpoint returned 200. The operator overview and empty evaluator-start request returned 401 anonymously. These checks concern the previous release. No new hosted demo, messages or customer records were created. |
+| Blocked | The new Fly release and authenticated cloud readback require the owner's CLI and operator authorization. Anonymous evaluator verification remains disabled pending approval. A real call needs provider credentials and a consented destination. Native Windows execution and production Docker build were unavailable in this Linux environment. |
 
-These counts use different units. Do not present them as independent production customers. The first integrated run passed 292 conversations. Eight Hinglish cases described lack of cash and willingness to pay online. Narrower negation handling fixed all eight. The initial browser launcher was unavailable, so the test used a working headless Chromium binary via BROWSER_PATH. The final offline run through `python deploy_ndr_rescue.py --check` passed all four groups. The real carrier checks ran separately. No hidden competition data was used.
+## Execution and fixes
 
-## Blocked external checks
+Ran `python upgrade_ndr_rescue.py --check` on Linux with Python 3.12.16, installed locked dependencies, pip check and Chromium 158 using BROWSER_PATH. The launcher completed the local test path. The deployment branch was exercised with substitute CLI responses only. A controlled PermissionError forced the alternate environment path. The original Windows failure was not reproduced on a Windows machine.
 
-Three groups remain unverified. The private cloud deployment and hosted persistence check need the owner's Fly account. Anonymous evaluator access requires owner approval and that deployment. A real phone call needs authorized provider credentials and consent. The voice adapter was tested using a substituted provider response. No telephone calls were made. Windows-native execution and Docker builds were not run in this Linux workspace. No claim of continued uptime, production delivery success, independent penetration testing or a vulnerability-free release is made.
+Initial focused checks exposed a Tamil online-payment inflection, a house number being reused as a landmark, a popup readiness race and an invalid TOML test fixture. Corrections were verified before the full green run. No screenshot accompanied the upgrade instructions. The implementation follows the described layout and was visually reviewed at desktop size. Pixel matching is unverified.
 
-Run `python run_tests.py` locally. Add `--live` to create disposable test shipments and exercise real carrier writes, `--pilot DIRECTORY` to compare source files, or `--url HTTPS_URL` to check an existing deployment with saved settings. Keep real secrets out of logs.
+Run `python run_tests.py --pilot PATH_TO_EXTRACTED_PILOT` for source comparison. The optional `--live` suite performs more live actions on a disposable tenant, including intentional loss of a response. It is separate from everyday offline QA. For a deployed update use `python upgrade_ndr_rescue.py --verify`. Do not infer production delivery outcomes or complete security coverage from these checks.
 

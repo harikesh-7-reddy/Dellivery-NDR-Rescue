@@ -19,3 +19,7 @@ data/
 *.zip
 *.key
 .ruff_cache/
+
+# Private contest source material
+docs/client_brief.md
+docs/kickoff_transcript.md

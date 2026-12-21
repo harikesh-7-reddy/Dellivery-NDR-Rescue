@@ -2,7 +2,11 @@
 
 The supplied recovery ZIP already contained AI-assisted FastAPI code, an older Flask entry point, a multilingual rule engine, fixtures, documentation and tests. Earlier results were treated as historical.
 
-On 21 December 2026 ChatGPT Codex extended the recovery source. Work included delivery policy and translations, carrier integration, storage migration, privacy controls, chat and desk updates, voice adapter, test automation, documentation and the Fly.io deployment wizard. It ran local tests and real sandbox requests on disposable test data. The owner has not yet completed the private cloud deployment, publication or walkthrough review.
+On 21 December 2026 ChatGPT Codex extended the recovery source. Work included delivery policy and translations, carrier integration, storage migration, privacy controls, chat and desk updates, voice adapter, test automation, documentation and the Fly.io deployment wizard. It ran local tests and real sandbox requests on disposable test data. The owner subsequently supplied an existing private Fly URL. Its baseline was reachable. Publication and walkthrough review remain owner actions.
 
 At runtime no generative model receives conversations. Local deterministic policy and a nearest-example matcher route turns. A carrier service handles pincodes and writes. An optional voice provider receives a consented telephone number and fixed reminder. The owner should check language quality, thresholds and trade-offs, review the diffs and explain the project in their own words.
 
+
+## Recovery Inbox upgrade on 21 December 2026
+
+Codex adapted the existing FastAPI and browser implementation, added multilingual behavior, session and replay protections, workspace analytics, migrations and a private Fly update utility. It generated and executed local browser and API tests, compared the authorized pilot data, checked the existing host anonymously and ran a limited live carrier round trip. The Fly CLI and Twilio provider were substituted for automated deployment and phone tests. No cloud update or public settings change was made in this workspace. The layout follows written requirements because no reference screenshot was supplied with the text.

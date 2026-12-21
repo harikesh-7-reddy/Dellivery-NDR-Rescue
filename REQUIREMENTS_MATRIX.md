@@ -1,23 +1,27 @@
-# Competition evidence matrix
+# Requirement map
 
-The statement lists six mandatory groups, two good-to-have groups and three bonuses. Engineering is a scored category. The old recovery ZIP reported 14 tests, 300 outcomes and 2,000 records. Those historical figures did not demonstrate a complete deployed group. No reliable count of previously verified live groups was available. The table distinguishes evidence here from the evaluator's later live check.
+Sources are the Round 2 statement, client brief, kick-off transcript, 2,000 event rows and 300 sample conversations. Tests below refer to TEST_CASES.csv. Documentation was reviewed separately. Scores are the official group allocations. The rubric supplies a pooled bonus and no per-item split. Functional evidence is local unless explicitly marked live. Hosted acceptance of this upgrade remains pending.
 
-| Requirement and rubric | Recovery ZIP | Implementation and evidence | Release status |
-|---|---|---|---|
-| M1 Discovery, 10 | Short note | docs/discovery.md covers desk, customers, funnel, holdout, targets, scope and risks. Reviewed against brief and call. | Implemented |
-| M2 TMS, 15 | In-memory call limiter and basic retries | tms.py, storage.py, engine.py. Persistent 30-per-minute budget, backoff, pagination, full real feed scan and real duplicate protection. | Verified against sandbox |
-| M3 Agent, 20 | Limited greetings and confirmation checks | agent.py and policy.py. Reason-specific openings, four languages, slot, landmark, pincode, prepaid, refusal, abuse, confirmation, one reminder and queue. 300/300 and negative cases. | Verified locally and selected live cases |
-| M4 Write-back, 15 | No durable pending write | engine.py and migrations/001.sql. Encrypted jobs, stable tokens and timeline. Five live action types. Worker retry with simulated loss. | Verified locally and against sandbox |
-| M5 Console, 15 | Demo-oriented list with basic metrics | server.py and static/. Scoped chat, filters, takeover and resume, activity, timing and cost. Four browser scenarios. | Verified locally |
-| M6 Safety, 10 | Partial suppression and local rules | policy.py, storage.py, server.py. No external LLM prompts, controlled logs, encrypted messages, customer STOP across cases, no offer templates and auth checks. | Verified locally, no external security audit |
-| G1 Evaluation and cost, unallocated | Outcome script only | evaluate.py and engine.metrics. 300/300 plus estimated ₹ per confirmed rescue. | Verified locally. Actual delivered cost awaits a final feed |
-| G2 Brand rules, unallocated | Table without controls | Brand endpoint, policy.py and desk. Tone, languages and actions, including recheck on confirmation. | Verified locally |
-| Bonus voice, pooled +30 | Absent | voice.py and escalation worker. Explicit consent and Twilio integration. Mocked outbound request and duplicate guard. | Partial, live call blocked |
-| Bonus serviceability, pooled +30 | Client without live proof | Live TMS pincode lookup, correction and accepted address change. | Verified against sandbox |
-| Bonus native scripts, pooled +30 | Partial templates | Localized openings and summaries. Hindi address and Tamil prepaid live, plus fixture replay. | Verified locally and against sandbox |
-| Engineering, 15 | Conflicting entry points and outdated instructions | Single FastAPI app, pinned dependencies, migration, Docker, tests, Git bundle, Fly wizard, operator and API guides. | Partial, external deployment and public repo pending |
+| Official group | Points | Implementation | Verification |
+|---|---:|---|---|
+| M1 Discovery | 10 | docs/discovery.md covers operations, pilot scope, baseline, targets, risk and measurement | Reviewed against both client documents. No measured RTO improvement claimed. |
+| M2 Carrier integration | 15 | tms.py, storage.py and engine.py poll pages, persist the quota, retry with backoff and protect writes | TMS-1 live. DATA-2, QA-035 and QA-063–067 include substituted failure and polling scenarios. |
+| M3 Conversation | 20 | agent.py, policy.py, engine.py and static/ serve WhatsApp-style chat, collect and confirm actions, remind once and escalate | DATA-1 passed 300/300. QA-001–023, QA-025 and WEB-2. Includes denial, refusal, abuse, corrections and negative confirmations. |
+| M4 Write-back | 15 | Durable encrypted jobs, carrier idempotency keys, scoped message receipts and per-case activity | TMS-3 live reschedule. QA-024, 029, 034, 053–054 and 069 cover races, failed writes and restart recovery. |
+| M5 Ops | 15 | Recovery Inbox, case search, filters, links, takeover, resume and analytics | WEB-1–5 and QA-030–032. Separate sandbox and demo dashboards. |
+| M6 Safety | 10 | No third-party model prompts. Sensitive chat data encrypted. STOP suppression, limited authority, passwordless operator token, rate limits and scope checks | QA-027–029, QA-051, QA-056–059, QA-070 and HOST-2. No external penetration audit. |
+| G1 Outcomes and cost | Unallocated | evaluate.py, engine.metrics and Analytics | DATA-1 and QA-030, QA-055. Configurable estimated cost per action-based rescue. |
+| G2 Brand policy | Unallocated | Operator brand settings persist tone, allowed actions and languages | QA-052 and WEB-3. Checked on approval as well as opening. |
+| B1 Voice | Pooled +30 | voice.py and engine.tick use opt-in contacts and a single attempt | QA-072 substituted provider passed. OPEN-3 live call blocked. |
+| B2 Serviceability | Pooled +30 | TMS.check before address write and local demonstration pins | TMS-2 live. QA-065 and QA-066 for rejected and corrected pins. |
+| B3 Native Hindi or Tamil | Pooled +30 | Native templates and multilingual understanding | DATA-1, QA-010, QA-013 and WEB-2. Telugu is an owner-requested extension. |
+| Engineering | 15 | Deployment guard, Docker, tests, source, migrations, documentation and two Git bundles | QA-033, QA-036–041, WEB-5, HOST-1–2. OPEN-1, 2, 4 and 5 remain unverified. Public repo requires owner action. |
 
-The brief gives no separate numeric allocation for individual bonuses or G1/G2. The two evaluation endpoints are exercised through FastAPI. The supplied documents specify no separate AI tool-name schema. Polling satisfies the ingestion choice.
+## What the statement actually requires
 
-**Conservative implementation estimate: 83/130.** Discovery 9, TMS 14, agent 17, write-back 14, desk 13, safety 9, engineering 7, bonus 0 pending hosted verification. This is a judgment about available evidence, not a live contest grade. Original-language edge cases, access controls, single-host resilience and external checks limit confidence. Mandatory features must work on a live link to earn credit. The interview is scored separately. Ten of eleven groups have functional or documentary evidence. Voice remains provider-unverified.
+- No registration, separate operator/customer/evaluator accounts, passwords or role hierarchy were specified. Operators use a private token and eight-hour session. A customer opens a scoped link without creating an account.
+- The evaluator must be able to call the two exact API hooks with the documented payloads and without an operator session during judging. The original brief does not require anonymous access to protected operations data. Public evaluation is currently disabled. Approval and testing in a clean browser remain necessary. See API_DOCUMENTATION.md and QA-068.
+- The supplied contracts name no additional model tools. The implementation maps actions to the sandbox routes. Polling is an accepted alternative to webhooks. No mandatory paid AI model is specified.
+- The original four conversation styles are English, Hinglish, Hindi and Tamil. The extra Telugu path, richer analytics, retry receipts and operator account menu are enhancements. The materials do not supply an exact rescue-rate denominator. The app states its operational definition.
+- Only features working at the submitted URL earn live credit. The repository must be public after unlock, reflect genuine work, omit secrets and restricted data, and include deployment notes, architecture and AI usage. The owner must understand the code, complete the walkthrough and submit personally.
 

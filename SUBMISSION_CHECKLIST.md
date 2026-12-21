@@ -1,29 +1,27 @@
 # Owner checklist
 
-- [ ] Test privately. Read the source, AI usage and interview notes. Check an opt-out and a duplicate confirmation on separate shipments.
-- [ ] Restore history using the commands below in the extracted NDR-Rescue directory. Review staged and historical content and confirm all public redistribution permissions. Private datasets, the history bundle and runtime keys are Git-ignored. Do not upload the ZIP itself to the public repository.
-- [ ] Create a new empty GitHub repository after the 21 December unlock. Keep it private until you approve publication. Use real commits on days you actually work. This archive contains one day of development. No backdating.
-- [ ] After reviewing the private repository, publish it using GitHub visibility settings. Test its anonymous clone. Supply the authorized pilot pack separately for test reproduction.
-- [ ] Approve evaluator access separately, follow DEPLOYMENT_GUIDE.md, run public smoke tests, check the site in incognito, and monitor uptime through 31 January 2027.
-- [ ] Confirm the contest's solo and AI rules, understand each file and attest only to statements you can honestly make. Submit the public repo, HTTPS URL and three lines personally by 27 December 2026, 11:59 PM IST. Links lock upon submission.
-
-## Windows PowerShell
+- [ ] Install and verify the existing private release using DEPLOYMENT_GUIDE.md. Check chat, analytics, a sandbox action and operator takeover. Keep private links and tokens confidential.
+- [ ] Use **public-source.bundle** for the repository. This is a privacy-filtered export of genuine commits. The original history.bundle and authorized project materials in this ZIP are private. Do not upload the ZIP or the original bundle.
+- [ ] Create an empty private repository under your account after the competition unlock, without a generated README. Review the entire clone and history before pushing. Replace the URL placeholders.
 
 ```powershell
-git clone .\history.bundle ..\NDR-Publish
+git clone .\public-source.bundle ..\NDR-Publish
 Set-Location ..\NDR-Publish
 git log --oneline
 git status
 git remote remove origin
-git remote add origin https://github.com/YOUR_USERNAME/YOUR_EMPTY_REPO.git
+git remote add origin https://github.com/YOUR_USERNAME/YOUR_EMPTY_REPOSITORY.git
 git push -u origin main
 ```
 
-Replace both placeholders after creating your own private GitHub repository. Use Git Credential Manager when prompted. The clone contains committed code. The local ZIP-only fixtures remain in the original extraction.
+- [ ] Review the repository in GitHub and change visibility only when approved. Verify anonymous cloning. Use only genuine changes on actual work days. All work in this export so far is dated 21 December. No five-day history is claimed.
+- [ ] Approve evaluator access separately. Verify the public test routes with disposable credentials and a clean browser. Ensure operator data stays private. No registration is required by the official problem.
+- [ ] Read the walkthrough and explain the confirmation, retry, STOP, session, metric and migration paths from code. Declare AI use honestly.
+- [ ] Submit personally before 27 December 2026 at 11:59 PM IST. Links lock at submission. Monitor the host through 31 January 2027.
 
 ## Three lines
 
-Dellivery NDR Rescue helps customers reschedule, fix an address, switch to prepaid or confirm a return in four languages.
-FastAPI and SQLite power web chat, safe TMS retries, one reminder and human takeover.
-Next I would measure delivered rescues and RTO reduction against a matched pilot group.
+NDR Rescue helps customers reschedule, correct addresses, switch to prepaid or confirm returns in multilingual web chat.
+FastAPI and SQLite power a Recovery Inbox with carrier retries, human takeover and cost tracking.
+Next I would verify final deliveries and compare RTO rates with a matched holdout.
 
