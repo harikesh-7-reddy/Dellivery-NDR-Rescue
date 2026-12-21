@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS cases(
+ id TEXT PRIMARY KEY, tenant TEXT NOT NULL, awb TEXT NOT NULL,
+ state TEXT NOT NULL, messages TEXT NOT NULL, ndr TEXT NOT NULL,
+ customer TEXT NOT NULL,status TEXT NOT NULL, touched REAL NOT NULL, summary TEXT NOT NULL,
+ UNIQUE(tenant,ndr)
+);
+CREATE INDEX IF NOT EXISTS by_customer ON cases(tenant,customer);
+CREATE INDEX IF NOT EXISTS by_status ON cases(status,touched);
+CREATE TABLE IF NOT EXISTS optouts(tenant TEXT, customer TEXT, PRIMARY KEY(tenant,customer));
+CREATE TABLE IF NOT EXISTS brands(name TEXT PRIMARY KEY, config TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS limits(tenant TEXT NOT NULL, at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS recent ON limits(tenant,at);
+CREATE TABLE IF NOT EXISTS credentials(tenant TEXT PRIMARY KEY, ciphertext TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS jobs(
+ id TEXT NOT NULL, action TEXT NOT NULL, payload TEXT NOT NULL, token TEXT NOT NULL,
+ attempts INTEGER DEFAULT 0, due REAL NOT NULL, PRIMARY KEY(id,action)
+);
+CREATE INDEX IF NOT EXISTS job_due ON jobs(due);
+CREATE TABLE IF NOT EXISTS metadata(name TEXT PRIMARY KEY, value TEXT NOT NULL);
+

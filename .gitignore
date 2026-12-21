@@ -17,3 +17,5 @@ data/
 *.jsonl
 *.bundle
 *.zip
+*.key
+.ruff_cache/
