@@ -1,5 +1,11 @@
 @echo off
-python -m venv .venv
-call .venv\Scripts\activate.bat
-python -m pip install -r requirements.txt
-python -c "import secrets; print('Set ADMIN_TOKEN to:',secrets.token_urlsafe(32))"
+setlocal
+cd /d "%~dp0"
+where py >nul 2>nul
+if errorlevel 1 (
+  python deploy_ndr_rescue.py --local
+) else (
+  py -3 deploy_ndr_rescue.py --local
+)
+if errorlevel 1 pause
+

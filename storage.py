@@ -105,6 +105,7 @@ class Store:
                 "outcome",
                 "created",
                 "resolved_at",
+                "rescue_recorded",
                 "demo",
                 "source",
                 "attempted_at",
@@ -116,6 +117,8 @@ class Store:
             if k in s
         }
         summary.update(
+            idle_at=s.get("last_customer", 0),
+            reminded=bool(s.get("reminded")),
             outbound=sum(x["role"] != "customer" for x in m),
             replied=any(x["role"] == "customer" for x in m),
         )

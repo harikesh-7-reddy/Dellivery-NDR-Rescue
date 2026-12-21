@@ -1,6 +1,6 @@
 """Score supplied conversations with a fixed IST Monday and offline, observable actions."""
 
-import json, collections, os, tempfile
+import json, collections, tempfile
 from pathlib import Path
 from datetime import date
 from agent import step, initial

@@ -180,7 +180,7 @@ def step(s, t, check, write, today=None):
     ):
         return human()
     if pending and re.fullmatch(
-        r"(?:yes(?:[, ]+(?:correct|please|confirm|go ahead|that is correct|that's right))?|yep|sure|haan?(?:[, ]+(?:sahi hai|kar do|ji|confirm))?|ji haan|correct|confirmed?|confirm|ok(?:ay)?|हाँ(?:[, ]+सही है)?|हां(?:[, ]+सही है)?|सही है|ஆம்(?:[, ]+சரி)?|சரி|aama|👍)[.!। ]*",
+        r"(?:yes(?:[, ]+(?:correct|please|confirm|go ahead|that is correct|that's right))?|yep|sure|haan?(?:[, ]+(?:sahi hai|kar do|ji|confirm))?|ji haan|correct|confirmed|confirm|ok(?:ay)?|हाँ(?:[, ]+सही है)?|हां(?:[, ]+सही है)?|सही है|ஆம்(?:[, ]+சரி)?|சரி|aama|👍)[.!। ]*",
         x,
     ):
         a, p = pending
@@ -202,7 +202,12 @@ def step(s, t, check, write, today=None):
         reset()
         return initial(s)
     if has(
-        r"never ordered|not order|didn'?t order|cancel|return (?:it|this|the|my|to)|send it back|refuse|don'?t want|do not want|wapas|vapas|nahi chahiye|order (?:hi )?nahi kiya|ऑर्डर नहीं|रद्द|वापस|नहीं चाहिए|ரத்து|வேண்டாம்|திருப்பி|ஆர்டர் செய்யவில்லை|vendam|^return$"
+        r"(?:do not|don't|dont) want (?:to pay|online|prepaid|a payment|a refund)|(?:upi|online|prepaid) (?:nahi|नहीं)|(?:ऑनलाइन|ஆன்லைன்) (?:नहीं|வேண்டாம்)"
+    ):
+        reset()
+        return L[4]
+    if has(
+        r"never ordered|not order|didn'?t order|cancel|return (?:it|this|the|my|to|parcel)|send (?:it |this )?back|refuse|don'?t want|do not want|wapas|vapas|nahi chahiye|order (?:hi )?nahi kiya|ऑर्डर नहीं|रद्द|वापस|नहीं चाहिए|ரத்து|வேண்டாம்|திருப்பி|ஆர்டர் செய்யவில்லை|vendam|^return$"
     ):
         a, p = "rto", {"reason": "customer confirmed refusal"}
     elif has(
@@ -271,9 +276,27 @@ def step(s, t, check, write, today=None):
         a = "address_update"
         p = {**d, "city": s["city"]}
     else:
+        # Resolve one unambiguous weekday, or reject conflicting and expired dates.
+        weekdays = (
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+        )
+        named = [
+            k for k, day_name in enumerate(weekdays) if has(r"\b" + day_name + r"\b")
+        ]
+        dates = re.findall(
+            r"day after tomorrow|tomorrow|today|\b(?:kal|parso|aaj)\b|आज|कल|परसों|நாளை மறுநாள்|நாளை மறுதினம்|நாளை|இன்று|\d{4}-\d{2}-\d{2}",
+            x,
+        )
         if (
-            has(
-                r"yesterday|last week|next week|sunday|रविवार|ஞாயிறு|night|tonight|midnight|रात|இரவு|don't deliver|do not deliver|not tomorrow|\b\d{1,2}/\d{1,2}\b"
+            len(named) + len(dates) > 1
+            or has(
+                r"yesterday|last week|next week|sunday|रविवार|ஞாயிறு|night|tonight|midnight|रात|இரவு|don't deliver|do not deliver|not tomorrow|next (?:mon|tue|wed|thu|fri|sat|sun)|not (?:in the )?(?:morning|evening|afternoon)|\b\d{1,2}/\d{1,2}\b"
             )
             or len(
                 re.findall(
@@ -305,6 +328,8 @@ def step(s, t, check, write, today=None):
             if has("evening|shaam|sham|शाम|மாலை|maalai")
             else None
         )
+        if named:
+            day = (named[0] - today.weekday()) % 7
         draft = s.setdefault("slot_draft", {})
         if day is not None:
             draft["date"] = (today + timedelta(days=day)).isoformat()

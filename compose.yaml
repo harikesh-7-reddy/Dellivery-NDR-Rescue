@@ -2,8 +2,17 @@ services:
   rescue:
     build: .
     env_file: .env
-    ports: ["8000:8000"]
+    environment:
+      DB_PATH: /data/rescue.db
+      BIND: 0.0.0.0
+    ports: ["127.0.0.1:8000:8000"]
     volumes: ["rescue:/data"]
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 volumes:
   rescue:
+

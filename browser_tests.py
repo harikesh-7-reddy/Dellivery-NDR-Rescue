@@ -1,6 +1,6 @@
 """Exercise the shipped files against two successive uvicorn processes using a temporary DB."""
 
-import os, socket, secrets, sys, subprocess, time, tempfile, shutil
+import os, socket, secrets, sys, subprocess, time, tempfile
 from pathlib import Path
 from contextlib import contextmanager
 from playwright.sync_api import sync_playwright, expect

@@ -2,7 +2,7 @@ import json, os, threading, tempfile, unittest, sqlite3, time, secrets
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
-from unittest.mock import patch, Mock
+from unittest.mock import patch
 import requests
 from fastapi.testclient import TestClient
 from fastapi import HTTPException

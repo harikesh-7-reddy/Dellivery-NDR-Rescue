@@ -1,4 +1,4 @@
-import os, tempfile, unittest
+import tempfile, unittest
 from fastapi.testclient import TestClient
 import server
 

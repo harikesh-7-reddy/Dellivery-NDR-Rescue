@@ -233,6 +233,7 @@ def dispatch(i):
     )
     if a != "opt_out":
         s["resolved_at"] = time.time()
+        s["rescue_recorded"] = a in ("address_update", "prepaid", "reattempt")
     record(s, ("Demo · " if s["demo"] else "TMS acknowledged · ") + a)
     if reply:
         add(m, "agent", reply)
@@ -360,9 +361,18 @@ def retry():
 
 def tick():
     with db() as c:
-        ids = c.execute("SELECT id FROM cases WHERE status='open'").fetchall()
-    for (i,) in ids:
-        with lock(load(i)[0]["customer"]):
+        now = time.time()
+        ids = c.execute(
+            """SELECT id,customer FROM cases WHERE status='open'
+            AND coalesce(json_extract(summary,'$.replied'),0)=0
+            AND coalesce(json_extract(summary,'$.idle_at'),0) <= CASE WHEN json_extract(summary,'$.reminded') THEN ? ELSE ? END""",
+            (
+                now - int(os.getenv("HANDOFF_SECONDS", "3600")),
+                now - int(os.getenv("REMINDER_SECONDS", "1800")),
+            ),
+        ).fetchall()
+    for i, customer in ids:
+        with lock(customer):
             s, m = load(i)
             if (
                 s["status"] != "open"
