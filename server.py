@@ -1,6 +1,6 @@
 """Single-process persistent FastAPI service. Keep one process per database."""
 
-import os, json, time, threading, re, hmac, uuid
+import os, json, time, threading, re, hmac, uuid, secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 from collections import deque
@@ -112,13 +112,27 @@ def admin(r):
             r.headers.get("Authorization", "").encode(), ("Bearer " + ADMIN).encode()
         ):
             return
-        expiry, _, mac = r.cookies.get("ndr", "").partition(".")
+        raw = r.cookies.get("ndr", "")
+        if re.fullmatch(r"[A-Za-z0-9_-]{43}", raw):
+            with db() as c:
+                if c.execute(
+                    "SELECT 1 FROM sessions WHERE token_hash=? AND expires>?",
+                    (signature(raw), time.time()),
+                ).fetchone():
+                    return
+        expiry, _, mac = raw.partition(".")
         if (
             re.fullmatch("[0-9]{10}", expiry)
             and int(expiry) > time.time()
             and hmac.compare_digest(mac.encode(), signature("login:" + expiry).encode())
         ):
-            return
+            # Honour existing signed v1 sessions only until they expire or log out.
+            with db() as c:
+                if not c.execute(
+                    "SELECT 1 FROM sessions WHERE token_hash=?",
+                    (signature("revoked:" + raw),),
+                ).fetchone():
+                    return
     raise HTTPException(401, "Operator token required")
 
 
@@ -138,7 +152,7 @@ def home():
 def health():
     with db() as c:
         c.execute("SELECT 1")
-    return {"ok": True, "public_eval": bool(PUBLIC and EVAL)}
+    return {"ok": True, "public_eval": bool(PUBLIC and EVAL), "release": "inbox-v2"}
 
 
 @app.post("/api/login")
@@ -150,11 +164,17 @@ def login(d: dict):
         or not hmac.compare_digest(token.encode(), ADMIN.encode())
     ):
         raise HTTPException(401, "Invalid operator token")
-    expiry = str(int(time.time()) + 28800)
+    session = secrets.token_urlsafe(32)
+    with db() as c:
+        c.execute("DELETE FROM sessions WHERE expires<=?", (time.time(),))
+        c.execute(
+            "INSERT INTO sessions VALUES(?,?)",
+            (signature(session), int(time.time()) + 28800),
+        )
     response = JSONResponse({"ok": True})
     response.set_cookie(
         "ndr",
-        expiry + "." + signature("login:" + expiry),
+        session,
         max_age=28800,
         httponly=True,
         secure=os.getenv("SECURE_COOKIES", "false") == "true",
@@ -164,10 +184,28 @@ def login(d: dict):
 
 
 @app.post("/api/logout")
-def logout():
+def logout(r: Request):
+    raw = r.cookies.get("ndr", "")
+    if raw:
+        with db() as c:
+            c.execute("DELETE FROM sessions WHERE token_hash=?", (signature(raw),))
+            if re.fullmatch(r"[0-9]{10}\.[a-f0-9]{64}", raw):
+                c.execute(
+                    "INSERT OR IGNORE INTO sessions VALUES(?,?)",
+                    (signature("revoked:" + raw), int(raw[:10])),
+                )
     response = JSONResponse({"ok": True})
     response.delete_cookie("ndr")
     return response
+
+
+def request_id(r, d):
+    value = r.headers.get("Idempotency-Key", d.get("message_id"))
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", value):
+        raise HTTPException(422, "Invalid idempotency key")
+    return value
 
 
 def capability(i, scope):
@@ -230,7 +268,7 @@ def evmsg(id: str, r: Request, d: dict):
     i = verify(id, "eval")
     if load(i)[0]["demo"]:
         raise HTTPException(403)
-    return process(i, d.get("text"))
+    return process(i, d.get("text"), request_id(r, d))
 
 
 def owned(i):
@@ -256,6 +294,15 @@ def detail(s, m):
         "sync_error",
         "confirmed",
         "attempted_at",
+        "customer_name",
+        "city",
+        "payment_mode",
+        "attempt_no",
+        "cod_amount",
+        "contacted_at",
+        "resolved_at",
+        "last_customer",
+        "reminded",
         "source",
         "voice",
     )
@@ -286,9 +333,18 @@ def demo(r: Request, d: dict):
         or d.get("language", "en") not in LANGS
     ):
         raise HTTPException(422, "Invalid reason or language")
+    name = d.get("customer_name", "")
+    if not isinstance(name, str) or len(name) > 80:
+        raise HTTPException(422, "Invalid demo name")
+    rid = request_id(r, d)
+    uid = store().mac("demo:" + rid)[:20] if rid else uuid.uuid4().hex[:20]
     s, m = start(
         dict(
-            awb="DEMO-" + uuid.uuid4().hex,
+            awb="DEMO-" + uid,
+            customer={"name": name.strip() or "Demo customer"},
+            payment_mode="COD",
+            attempt_no=1,
+            fingerprint=store().mac(json.dumps(d, sort_keys=True)),
             reason_code=reason,
             language=d.get("language", "en"),
             brand=brand_name(d.get("brand", "Demo")),
@@ -306,6 +362,12 @@ def summaries():
             (digest("demo"), digest(KEY) if KEY else ""),
         ).fetchall()
     return [json.loads(row[0]) for row in data]
+
+
+def show_name(x):
+    box = x.pop("name_box", None)
+    x["customer_name"] = store().dec(box) if box else None
+    return x
 
 
 @app.get("/api/list")
@@ -332,22 +394,53 @@ def overview(
         for x in summaries()
         if workspace == "all" or x["demo"] == (workspace == "demo")
     ]
-    results = [
-        x
-        for x in items
-        if (not status or x["status"] == status)
-        and search.lower()
-        in (" ".join((x["awb"], x["brand"], x["reason"], x["ndr"]))).lower()
-    ]
+    results = []
+    needle = search.strip().casefold()
+    for x in items:
+        if status and x["status"] != status:
+            continue
+        if (
+            needle
+            and needle
+            not in " ".join([x["awb"], x["brand"], x["reason"], x["ndr"]]).casefold()
+        ):
+            if needle not in (show_name(x)["customer_name"] or "").casefold():
+                continue
+        results.append(x)
+    chunk = results[(page - 1) * 40 : page * 40]
+    for x in chunk:
+        if "customer_name" not in x:
+            show_name(x)
+
     with db() as c:
         poll = c.execute("SELECT value FROM metadata WHERE name='poll'").fetchone()
     return dict(
         metrics=core.metrics(items),
-        items=results[(page - 1) * 40 : page * 40],
+        items=chunk,
         total=len(results),
         polling=bool(KEY),
         poll=json.loads(poll[0]) if poll else None,
         brands=sorted({x["brand"] for x in items}),
+    )
+
+
+@app.post("/api/inbox")
+def inbox(r: Request, d: dict):
+    admin(r)
+    if (
+        not all(
+            isinstance(d.get(k, ""), str) and len(d.get(k, "")) <= 150
+            for k in ("workspace", "status", "search")
+        )
+        or type(d.get("page", 1)) is not int
+    ):
+        raise HTTPException(422, "Invalid filters")
+    return overview(
+        r,
+        d.get("workspace", "demo"),
+        d.get("status", ""),
+        d.get("search", ""),
+        d.get("page", 1),
     )
 
 
@@ -361,14 +454,14 @@ def case(i: str, r: Request):
 def chat(i: str, r: Request, d: dict):
     admin(r)
     owned(i)
-    return process(i, d.get("text"))
+    return process(i, d.get("text"), request_id(r, d))
 
 
 @app.post("/api/takeover/{i}")
 def takeover(i: str, r: Request, d: dict):
     admin(r)
     owned(i)
-    return core.takeover(i, d)
+    return core.takeover(i, d, request_id(r, d))
 
 
 @app.get("/api/brand")
@@ -409,7 +502,7 @@ def customer_link(i: str, r: Request):
 def customer(r: Request, d: dict | None = None):
     i = verify(r.headers.get("X-Chat-Token", ""), "chat")
     if r.method == "POST":
-        process(i, (d or {}).get("text"))
+        process(i, (d or {}).get("text"), request_id(r, d or {}))
     s, m = load(i)
     return {
         "messages": m,

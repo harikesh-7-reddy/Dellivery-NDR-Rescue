@@ -58,10 +58,30 @@ class Store:
 
     def migrate(self):
         with self.db() as c:
+            version = c.execute("PRAGMA user_version").fetchone()[0]
+            if version > 2:
+                raise RuntimeError("Newer database version detected")
+            tables = c.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='cases'"
+            ).fetchone()
+            if version < 2 and tables:
+                # Consistent online copy includes committed pages in the WAL.
+                backup = Path(self.path + ".pre-v2-" + str(time.time_ns()) + ".sqlite")
+                target = sqlite3.connect(backup)
+                try:
+                    c.backup(target)
+                    if target.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                        raise RuntimeError("Database backup verification failed")
+                finally:
+                    target.close()
+                os.chmod(backup, 0o600)
             c.execute("PRAGMA journal_mode=WAL")
             c.execute("PRAGMA secure_delete=ON")
             cols = {r["name"] for r in c.execute("PRAGMA table_info(cases)")}
             sql = Path(__file__).with_name("migrations").joinpath("001.sql").read_text()
+            sql += (
+                Path(__file__).with_name("migrations").joinpath("002.sql").read_text()
+            )
             c.executescript(
                 "BEGIN IMMEDIATE;\n"
                 + (
@@ -87,7 +107,10 @@ class Store:
                     s.setdefault("source", "demo" if s.get("demo") else "poll")
                     self.save(s, m, c)
                 c.execute("DROP TABLE legacy")
-            c.execute("PRAGMA user_version=1")
+            if version < 2 and "ndr" in cols:
+                for row in c.execute("SELECT state, messages FROM cases").fetchall():
+                    self.save(self.dec(row[0]), self.dec(row[1]), c)
+            c.execute("PRAGMA user_version=2")
 
     def save(self, s, m, c=None):
         if c is None:
@@ -117,6 +140,14 @@ class Store:
             if k in s
         }
         summary.update(
+            name_box=self.enc(s["customer_name"]) if s.get("customer_name") else None,
+            first_reply=next((x["at"] for x in m if x["role"] == "customer"), None),
+            escalated=s.get("escalated", False)
+            or s["status"] == "human"
+            or any(
+                t["action"] in ("Operator takeover", "human", "No reply · human queue")
+                for t in s["timeline"]
+            ),
             idle_at=s.get("last_customer", 0),
             reminded=bool(s.get("reminded")),
             outbound=sum(x["role"] != "customer" for x in m),
