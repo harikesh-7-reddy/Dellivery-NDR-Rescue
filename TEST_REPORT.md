@@ -1,74 +1,23 @@
-# Recovery build tests
-Offline sample evaluation and API/unit results below. No live carrier, browser, voice or deployment tests were executed in this environment.
-{'total': 300, 'correct': 300}
-Mismatch IDs: []
-test_confirmation (test_agent.AgentTests.test_confirmation) ... ok
-test_correction (test_agent.AgentTests.test_correction) ... ok
-test_invalid_date (test_agent.AgentTests.test_invalid_date) ... ok
-test_invalid_pin (test_agent.AgentTests.test_invalid_pin) ... ok
-test_no_promise (test_agent.AgentTests.test_no_promise) ... ok
-test_stop (test_agent.AgentTests.test_stop) ... ok
-test_tamil (test_agent.AgentTests.test_tamil) ... ok
-test_auth (test_server.API.test_auth) ... ok
-test_eval_disabled (test_server.API.test_eval_disabled) ... ok
-test_invalid (test_server.API.test_invalid) ... ok
-test_persist (test_server.API.test_persist) ... ok
-test_reminder (test_server.API.test_reminder) ... ok
-test_stop (test_server.API.test_stop) ... /opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e5d50>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e6c50>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e7010>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b179307c0>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b179308b0>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e7b50>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e7c40>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b17930b80>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b17931300>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e7e20>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e7790>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b178e7970>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b17930a90>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b179306d0>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b17930040>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b17930d60>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/pyvenv/lib/python3.13/site-packages/starlette/_exception_handler.py:23: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f2b17930f40>
-  def wrap_app_handling_exceptions(app: ASGIApp, conn: Request | WebSocket) -> ASGIApp:
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_takeover (test_server.API.test_takeover) ... ok
+# Execution report • 21 December 2026
 
-----------------------------------------------------------------------
-Ran 14 tests in 0.205s
+The release was exercised on Linux, Python 3.12.16 and headless Chromium 158. The pinned requirements installed in an isolated environment. pip check found no broken requirements. The application ran under uvicorn for the browser checks. See docs/test-evidence.txt for the test names and captured output with machine paths removed.
 
-OK
+| Check | Passed | Failed | Evidence and boundary |
+|---|---:|---:|---|
+| Unit, API, integration and release tests | 41 | 0 | Original 14 plus 23 workflow and 4 release checks. Includes authorization, brand rules, session boundaries, PII storage, invalid dates, injections, unsupported pins, concurrent confirmations, timeout replay, opt-outs and cost. CLI planning uses a substitute Fly CLI. |
+| Offline outcomes | 300 | 0 | Supplied English, Hinglish, Hindi and Tamil turns. Fixed Monday 21 December 2026, offline tool calls. Checks expected action count, slots, address fields, invalid first pin, payment mode and unanswered handoffs. |
+| Pilot ingestion | 2,000 | 0 | Parsed and compared with the original after removing personal fields. Imported via the poller with a substitute feed. Four repeated rows suppressed and two malformed inputs skipped. |
+| Browser scenarios | 4 | 0 | Desktop, mobile customer, mobile desk and process restart. Real local HTTP. Isolated temporary database and fresh browser context. |
+| Real carrier action scenarios | 5 | 0 | TestClient exercised the eval routes against a disposable live sandbox tenant. Each action produced one matching timeline entry despite a repeated message. |
+| Real retry and pagination scenario | 1 | 0 | Read 51 distinct records across pages. Locally discarded a successful carrier reply. Two successful POSTs with one key resulted in one reschedule. |
+| Real background feed scan | 1 | 0 | 1,997 open rows on the already exercised sandbox tenant and zero invalid rows. This is separate from the supplied 2,000-row fixture. |
+| Unattended timer scenario | 1 | 0 | A local demo on accelerated timers in a separate worker reached human status after an opening and one reminder. No open browser. |
+
+These counts use different units. Do not present them as independent production customers. The first integrated run passed 292 conversations. Eight Hinglish cases described lack of cash and willingness to pay online. Narrower negation handling fixed all eight. The initial browser launcher was unavailable, so the test used a working headless Chromium binary via BROWSER_PATH. The final offline run through `python deploy_ndr_rescue.py --check` passed all four groups. The real carrier checks ran separately. No hidden competition data was used.
+
+## Blocked external checks
+
+Three groups remain unverified. The private cloud deployment and hosted persistence check need the owner's Fly account. Anonymous evaluator access requires owner approval and that deployment. A real phone call needs authorized provider credentials and consent. The voice adapter was tested using a substituted provider response. No telephone calls were made. Windows-native execution and Docker builds were not run in this Linux workspace. No claim of continued uptime, production delivery success, independent penetration testing or a vulnerability-free release is made.
+
+Run `python run_tests.py` locally. Add `--live` to create disposable test shipments and exercise real carrier writes, `--pilot DIRECTORY` to compare source files, or `--url HTTPS_URL` to check an existing deployment with saved settings. Keep real secrets out of logs.
+

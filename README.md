@@ -1,8 +1,41 @@
-# NDR Rescue AI — prototype
-Python 3.11+; run `pip install -r requirements.txt`, then `python app.py`, open http://localhost:8000. Windows CMD: `set ENABLE_EVAL=true` before launching to enable exact evaluation routes. Demo requires no login and never writes to TMS. `python evaluate.py` runs the supplied 300 cases with simulated writes and fixed Monday date; it is not a live integration test. Docker build/run supported; mount persistent storage and set DB_PATH for hosting. No public deployment or repository created. Do not expose demo as production ops. Real API response shapes and lost-response behavior require live testing. Implemented: multilingual rule agent, confirmation, serviceability client, retry/rate limit/pagination client, writebacks, reminders, demo console, evaluation routes. Partial: ops console only demo, no automatic TMS polling, no brand configuration, no voice, no LLM, no production authentication, no actual cost measurement. AI usage: ChatGPT generated this initial code and documentation; author must review and disclose. Pilot data supplied by contest; verify permission before publishing it, and remove raw data from public repository.
+# Dellivery NDR Rescue
 
-## Audit update
-See TEST_REPORT.md, REQUIREMENTS_MATRIX.md and PROJECT_STATUS.md. This recovery copy fixes offline parsing and confirmation bugs; it is not the latest deployed version. AI usage: ChatGPT inspected the original files, edited the agent and redirect policy, and authored regression tests and audit notes. No live deployment was changed.
+A FastAPI service that helps the delivery desk contact customers after a failed delivery. A local multilingual agent collects corrections, asks for confirmation and writes through to the competition TMS. The same application serves the customer chat and authenticated operator desk.
 
-## Recovery server
-Use `python server.py` (FastAPI), not the historical Flask app.py. Set ADMIN_TOKEN before startup; enter it in the UI. See DEPLOYMENT_GUIDE.md and PROJECT_STATUS.md for limitations. Run `python evaluate.py` and `python -m unittest test_agent test_server`.
+## Start on Windows
+
+1. Extract this ZIP. Use Python 3.12 x64 with the Python launcher. Run `setup.cmd` for local testing or `py -3.12 deploy_ndr_rescue.py` for a private Fly deployment. Python 3.11–3.14 is accepted. This release was tested on 3.12.
+2. Setup prepares a virtual environment, installs pinned packages, finds Chrome or Edge or installs Playwright Chromium, initializes SQLite and runs `run_tests.py`. Use `--check` for setup and local tests only.
+3. Open the printed URL. Copy the content of `%USERPROFILE%\.ndr-rescue\operator-token.txt` into **Operator token**. There is no shared password. Private customer links work as bearer credentials. Share them only with the intended customer.
+4. Select **New demo shipment**, send “tomorrow afternoon” on a day when tomorrow is allowed, then “yes”. Inspect the timeline, refresh, and try takeover or STOP on another case. **TMS sandbox** shows the configured tenant. Its confirmed actions change sandbox data.
+
+Local mode uses a fresh demo workspace unless a sandbox key exists. To start polling immediately, set TMS_API_KEY before the first setup. The cloud wizard creates a tenant if missing. For repeat installs, the saved state takes precedence. The data directory belongs to the user, outside Git.
+
+## Manual setup
+
+Use Python 3.12. These commands are for a POSIX shell.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m playwright install --only-shell chromium
+python run_tests.py
+export ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(36))')"
+export APP_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+export ENABLE_EVAL=true PUBLIC_MODE=false
+python server.py
+```
+
+Save these generated values privately before stopping the process. Changing APP_SECRET prevents database decryption. The manual server reads process variables. Docker Compose loads .env. Use .env.example as a schema only. Production needs requirements.txt, one process, persistent DB_PATH and HTTPS. See DEPLOYMENT_GUIDE.md.
+
+## Tests and data
+
+- `python run_tests.py` runs offline suites including an actual local Chromium session. BROWSER_PATH can point to an existing browser executable. `--pilot PATH` compares the local redaction to the extracted original. `--live` creates a disposable sandbox tenant and performs real writes. `--url HTTPS_URL` also checks a previously deployed installation from this computer.
+- Pilot JSONL files are included only in the private ZIP. For a Git clone, run `python import_pilot.py PATH_TO_ORIGINAL_PILOT.zip` with an authorized copy first. The server itself needs neither dataset. No customer names, phone fields or original street lines are kept in the events fixture. The contest conversations include simulated address examples.
+- The competition page names d2fx6o52qv8n2b.cloudfront.net. The older pilot README points to a different hostname. The application uses the competition endpoint verified during testing.
+
+## Feature status and AI usage
+
+Polling, durable write-back, serviceability, multilingual confirmation, reminders, takeover, scoped chat, brand controls and estimated costs are implemented. Live carrier tests use the sandbox. The phone adapter is consent-gated and tested with a substitute provider. No hosted URL has been verified. See REQUIREMENTS_MATRIX.md, PROJECT_STATUS.md and TEST_REPORT.md. AI assisted with coding, tests, debugging and documentation. AI_USAGE_LOG.md describes the division of work. Review and understand every file before attesting to authorship.
+

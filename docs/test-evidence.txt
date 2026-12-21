@@ -1,0 +1,83 @@
+final
+No broken requirements found.
+
+== Unit/API ==
+test_confirmation (test_agent.AgentTests.test_confirmation) ... ok
+test_correction (test_agent.AgentTests.test_correction) ... ok
+test_invalid_date (test_agent.AgentTests.test_invalid_date) ... ok
+test_invalid_pin (test_agent.AgentTests.test_invalid_pin) ... ok
+test_no_promise (test_agent.AgentTests.test_no_promise) ... ok
+test_stop (test_agent.AgentTests.test_stop) ... ok
+test_tamil (test_agent.AgentTests.test_tamil) ... ok
+test_deploy_plan (test_release.Release.test_deploy_plan) ... ok
+test_never_verify_unrelated_target (test_release.Release.test_never_verify_unrelated_target) ... ok
+test_public_needs_confirmation (test_release.Release.test_public_needs_confirmation) ... ok
+test_weekday_and_payment_language (test_release.Release.test_weekday_and_payment_language) ... ok
+test_auth (test_server.API.test_auth) ... ok
+test_eval_disabled (test_server.API.test_eval_disabled) ... ok
+test_invalid (test_server.API.test_invalid) ... ok
+test_persist (test_server.API.test_persist) ... ok
+test_reminder (test_server.API.test_reminder) ... ok
+test_stop (test_server.API.test_stop) ... ok
+test_takeover (test_server.API.test_takeover) ... ok
+test_alternate_and_split (test_workflow.Workflow.test_alternate_and_split) ... ok
+test_body_session_and_cors (test_workflow.Workflow.test_body_session_and_cors) ... ok
+test_brand_policy_and_recheck (test_workflow.Workflow.test_brand_policy_and_recheck) ... ok
+test_carrier_rejection (test_workflow.Workflow.test_carrier_rejection) ... ok
+test_confirm_twice_concurrently (test_workflow.Workflow.test_confirm_twice_concurrently) ... ok
+test_costs (test_workflow.Workflow.test_costs) ... ok
+test_customer_boundaries (test_workflow.Workflow.test_customer_boundaries) ... ok
+test_customer_stop_survives_outage (test_workflow.Workflow.test_customer_stop_survives_outage) ... ok
+test_delivery_dates_and_refusal_negation (test_workflow.Workflow.test_delivery_dates_and_refusal_negation) ... ok
+test_injection_and_commercial (test_workflow.Workflow.test_injection_and_commercial) ... ok
+test_migrate_plain (test_workflow.Workflow.test_migrate_plain) ... ok
+test_month_and_ambiguous (test_workflow.Workflow.test_month_and_ambiguous) ... ok
+test_no_reminder_after_reply (test_workflow.Workflow.test_no_reminder_after_reply) ... ok
+test_pagination_and_backoff (test_workflow.Workflow.test_pagination_and_backoff) ... ok
+test_persisted_rolling_quota (test_workflow.Workflow.test_persisted_rolling_quota) ... ok
+test_pin_unavailable (test_workflow.Workflow.test_pin_unavailable) ... ok
+test_pincode_gate_and_correction (test_workflow.Workflow.test_pincode_gate_and_correction) ... ok
+test_polling_worker (test_workflow.Workflow.test_polling_worker) ... ok
+test_private_eval_and_persist (test_workflow.Workflow.test_private_eval_and_persist) ... ok
+test_resume_outbox (test_workflow.Workflow.test_resume_outbox) ... ok
+test_sensitive_storage (test_workflow.Workflow.test_sensitive_storage) ... ok
+test_takeover_and_return (test_workflow.Workflow.test_takeover_and_return) ... ok
+test_voice_consent_and_single_attempt (test_workflow.Workflow.test_voice_consent_and_single_attempt) ... ok
+
+----------------------------------------------------------------------
+Ran 41 tests in 0.326s
+
+OK
+
+== Conversations ==
+Offline outcomes {'total': 300, 'correct': 300} Mismatch IDs []
+
+== NDR ==
+NDR import 2000 passed, 4 duplicates suppressed, 2 malformed events skipped
+
+== Browser ==
+PASS desktop sign in, demo reschedule, timeline, filter and refresh
+PASS mobile private link, Tamil, takeover, safe rendering and STOP
+PASS mobile operations, brand rules and logout
+PASS fresh process retained encrypted data and STOP
+4 groups passed. 0 failed.
+Local setup verified. No cloud changes.
+
+live
+PASS REATTEMPT_SCHEDULED
+PASS ADDRESS_UPDATED
+PASS PAYMENT_LINK_SENT
+PASS RTO_CONFIRMED
+PASS CUSTOMER_OPTED_OUT
+Live TMS 5 passed 0 failed
+
+replay
+PASS live pagination 51 distinct records and injected lost receipt, 2 successful POSTs, 1 timeline event
+
+poll_result
+current import 100
+current import 600
+current import 1200
+current import 1750
+simulation worker check human 2 messages
+Live poll 1997 rows {'at': 1797868977.8353956, 'count': 1997, 'invalid': 0}
