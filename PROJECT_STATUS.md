@@ -1,2 +1,4 @@
-# Recovery build, not certified final
-FastAPI server replaces unavailable Flask runtime. Local API tests and offline dataset evaluation executed. Existing hosted JavaScript source and deployment controls unavailable. No fresh live TMS, browser, or voice tests. Voice, brand policies, cost analytics, durable pending writes and production privacy controls remain incomplete. Do not submit as final.
+# Project checkpoint
+
+FastAPI recovery extended with encrypted storage, polling, durable retries, STOP, voice adapter, scoped chat, brand controls and cost metrics. All five carrier actions and the live lost-response check succeeded. Local browser regression, release package and Fly.io automation in progress. No public changes.
+

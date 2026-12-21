@@ -790,3 +790,4 @@ PINS = [
     "800097",
     "800098",
 ]
+PINS.append("110016")  # Additional sandbox-verified serviceable pincode

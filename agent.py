@@ -207,7 +207,9 @@ def step(s, t, check, write, today=None):
         a, p = "rto", {"reason": "customer confirmed refusal"}
     elif has(
         r"\b(?:upi|online|prepaid|payment link|pay link|card payment)\b|ऑनलाइन|यूपीआई|ஆன்லைன்|ஆன்லைனில்"
-    ) and not has(r"no online|don't|do not|nahi|नहीं करना|no prepaid"):
+    ) and not has(
+        r"no online|don't (?:want|pay|send)|do not (?:want|pay|send)|(?:online|prepaid|upi)(?: pay)? nahi|nahi (?:karna|chahiye)|नहीं करना|no prepaid"
+    ):
         a, p = "prepaid", {"mode": "prepaid"}
     elif (
         has(
