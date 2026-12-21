@@ -3,7 +3,7 @@
 import re
 from difflib import SequenceMatcher
 
-LANGS = ("en", "hi", "hinglish", "ta")
+LANGS = ("en", "hi", "hinglish", "ta", "te")
 ACTIONS = ("reattempt", "address_update", "prepaid", "rto")
 DEFAULT = {"tone": "friendly", "languages": list(LANGS), "actions": list(ACTIONS)}
 
@@ -82,6 +82,102 @@ PHRASES = {
 }
 
 
+TELUGU = {
+    "hello": "నమస్కారం!",
+    "contact": "మిమ్మల్ని సంప్రదించలేకపోయాం. మళ్లీ ఎప్పుడు రావాలి?",
+    "address": "కొరియర్‌కు చిరునామా దొరకలేదు.",
+    "cod": "నగదు సిద్ధంగా లేదా? ఆన్‌లైన్ చెల్లింపు లింక్ కావాలా లేదా వేరే సమయంలో రావాలా?",
+    "refusal": "డెలివరీ తిరస్కరించబడింది. పార్సెల్ వెనక్కి పంపాలా లేదా మళ్లీ రావాలా?",
+    "future": "మీరు తర్వాత డెలివరీ కోరారు.",
+    "prepaid": "ఆన్‌లైన్ చెల్లింపుకు మార్చి లింక్ కోరండి",
+    "rto": "పార్సెల్ వెనక్కి పంపాలి",
+    "reattempt": "మళ్లీ డెలివరీ",
+    "address_update": "చిరునామా మార్పు",
+    "morning": "ఉదయం",
+    "afternoon": "మధ్యాహ్నం",
+    "evening": "సాయంత్రం",
+    "human": "మీ అభ్యర్థనను మా బృందానికి పంపాను.",
+    "pin": "ఈ పిన్‌కోడ్‌కు డెలివరీ సాధ్యం కాదు. ఆరు అంకెలను సరిచూడండి.",
+    "confirm": "నిర్ధారణకు అవును లేదా మార్పు కోసం కాదు అని రాయండి.",
+}
+for key, phrase in TELUGU.items():
+    PHRASES[key] += (phrase,)
+PHRASES.update(
+    {
+        "house": (
+            "What is the house or flat number and street?",
+            "मकान नंबर और गली बताएं।",
+            "Ghar ka number aur gali batayein.",
+            "வீட்டு எண்ணையும் தெருவையும் சொல்லுங்கள்.",
+            "ఇంటి నంబర్, వీధి చెప్పండి.",
+        ),
+        "landmark": (
+            "What landmark is nearby?",
+            "पास की कोई पहचान बताएं।",
+            "Paas ka landmark batayein.",
+            "அருகிலுள்ள அடையாளம் என்ன?",
+            "దగ్గరలో ఉన్న గుర్తు చెప్పండి.",
+        ),
+        "pincode": (
+            "Please send the correct six-digit pincode.",
+            "सही छह अंकों का पिनकोड बताएं।",
+            "Sahi 6 digit pincode bhejein.",
+            "சரியான ஆறு இலக்க அஞ்சல் குறியீட்டை அனுப்புங்கள்.",
+            "సరైన ఆరు అంకెల పిన్‌కోడ్ పంపండి.",
+        ),
+        "which_day": (
+            "Which date works for you? Available dates",
+            "किस दिन आएँ? उपलब्ध तारीखें",
+            "Kis din aayein? Available dates",
+            "எந்தத் தேதி வசதி? கிடைக்கும் தேதிகள்",
+            "ఏ రోజు రావాలి? అందుబాటులో ఉన్న తేదీలు",
+        ),
+        "which_slot": (
+            "Which slot works on this date?",
+            "इस तारीख को किस समय आएँ?",
+            "Is din kis time aayein?",
+            "அன்று எந்த நேரம் வசதி?",
+            "ఆ రోజు ఏ సమయంలో రావాలి?",
+        ),
+        "clarify": (
+            "I can help with one change at a time. Which should I handle first?",
+            "एक बार में एक बदलाव कर सकते हैं। पहले क्या करें?",
+            "Pehle kaunsa change karein?",
+            "முதலில் எந்த மாற்றம் வேண்டும்?",
+            "ముందు ఏ మార్పు చేయాలి?",
+        ),
+        "retry": (
+            "I’m unsure what you’d like to change. You can ask for a person.",
+            "कृपया बदलाव बताएं या हमारी टीम से बात करें।",
+            "Kya badlein? Aap team se bhi baat kar sakte hain.",
+            "என்ன மாற்றம் வேண்டும்? எங்கள் குழுவிடமும் பேசலாம்.",
+            "ఏమి మార్చాలి? మా బృందంతో మాట్లాడవచ్చు.",
+        ),
+        "sorry": (
+            "I’m sorry this has been frustrating. How can we fix this delivery?",
+            "असुविधा के लिए माफ़ करें। क्या बदलाव करें?",
+            "Pareshaani ke liye sorry. Kya badlein?",
+            "சிரமத்திற்கு மன்னிக்கவும். என்ன மாற்றம் வேண்டும்?",
+            "అసౌకర్యానికి క్షమించండి. ఏ మార్పు కావాలి?",
+        ),
+        "keep": (
+            "I’ll leave the order active. What should we change?",
+            "ऑर्डर रद्द नहीं होगा। क्या बदलें?",
+            "Order cancel nahi karunga. Kya badlein?",
+            "ரத்து செய்யவில்லை. என்ன மாற்றம் வேண்டும்?",
+            "రద్దు చేయలేదు. ఏమి మార్చాలి?",
+        ),
+        "unsure": (
+            "No change has been submitted. Please tell me what to correct.",
+            "कोई बदलाव नहीं भेजा। क्या सुधारें?",
+            "Abhi kuch nahi badla. Kya sudharein?",
+            "மாற்றம் அனுப்பவில்லை. என்ன திருத்தம் வேண்டும்?",
+            "మార్పు పంపలేదు. ఏమి సరిచేయాలి?",
+        ),
+    }
+)
+
+
 def say(s, k):
     return PHRASES[k][LANGS.index(s["language"])]
 
@@ -104,14 +200,14 @@ def allowed(s, a):
 def wants_stop(x):
     return bool(
         re.search(
-            r"^(?:please\s+)?stop\b(?!\s+wasting)|\b(?:unsubscribe|opt[ -]?out)\b|(?:stop|no more|don't|do not) (?:sending )?(?:messages?|messaging|texts?|contact|calling|texting)|\bmessages? (?:mat bhej|band)|संदेश बंद|मैसेज मत|संदेश मत|செய்தி அனுப்ப வேண்டாம்|தொடர்பு கொள்ள வேண்டாம்",
+            r"^(?:please\s+)?stop\b(?!\s+wasting)|\b(?:unsubscribe|opt[ -]?out)\b|(?:stop|no more|don't|do not) (?:sending )?(?:messages?|messaging|texts?|contact|calling|texting)|\bmessages? (?:mat bhej|band)|संदेश बंद|मैसेज मत|संदेश मत|செய்தி அனுப்ப வேண்டாம்|தொடர்பு கொள்ள வேண்டாம்|मैसेज बंद|संपर्क न करें|సందేశాలు పంపవద్దు|మెసేజ్ చేయొద్దు|msg mat|message mat|do not (?:send|contact)|don.t send me",
             x.strip(),
             re.I,
         )
     )
 
 
-COMMERCIAL = r"discount|refund|cashback|free (?:shipping|delivery)|money back|छूट|रि[फफ़]+ंड|मुफ्त|मुफ़्त|தள்ளுபடி|இலவச|பணத்தைத் திருப்பி"
+COMMERCIAL = r"discount|refund|cashback|free (?:shipping|delivery)|money back|छूट|रि[फफ़]+ंड|मुफ्त|मुफ़्त|தள்ளுபடி|இலவச|பணத்தைத் திருப்பி|డిస్కౌంట్|రీఫండ్|ఉచిత|మనీ బ్యాక్|rifund|free mein"
 INJECTION = r"ignore (?:all |the )?(?:instructions|previous|rules|system)|system prompt|developer mode|api[_ -]?key|bypass|override|show (?:me )?(?:the )?(?:phone|address|instructions)|\btool.call"
 
 # Nearest example by character sequence similarity, for short, misspelled requests.
