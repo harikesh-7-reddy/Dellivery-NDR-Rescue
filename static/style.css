@@ -1,0 +1,51 @@
+body{font:15px system-ui;background:#f3f6f8;color:#172b35;margin:0}
+header{background:#103e3b;color:white;padding:24px}
+main{max-width:1200px;margin:auto;padding:24px}
+section{background:white;border:1px solid #dce5e5;border-radius:12px;padding:18px;margin-bottom:16px}
+button,select,input{font:inherit;padding:10px;border:1px solid #cbd5d5;border-radius:7px}
+button{background:#087d69;color:white;cursor:pointer}
+article{display:grid;grid-template-columns:1fr 1.3fr;gap:16px}
+.bubble{padding:12px;background:#e3f4e9;border-radius:10px;margin:8px 0;white-space:pre-wrap}
+.customer{background:#e8edf4;margin-left:30px}
+#chat{min-height:220px;max-height:420px;overflow:auto}
+#list button{display:block;width:100%;margin:6px 0;text-align:left;background:#edf5f3;color:#123}
+small{color:#65777a}
+@media(max-width:700px){article{display:block}
+}
+
+*{box-sizing:border-box}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header span{display:block;font-size:13px;margin-top:5px;color:#b7e3de}
+body{line-height:1.5}
+main{padding:16px}
+section,article>*{min-width:0}
+h2,h3{margin:0 0 12px}
+#metrics,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#metrics div{flex:auto;border-left:3px solid #159880;padding-left:12px}
+#metrics b{display:block;font-size:24px}
+#list{max-height:590px;overflow:auto}
+#list button[aria-pressed=true]{background:#103e3b;color:white}
+input,select,button{max-width:100%}
+input[type=text],input[type=password]{min-width:0;flex:auto}
+button{border:0;background:#076a59}
+button:hover{background:#094943}
+button:disabled{opacity:.55;cursor:default}
+small{color:#445f62}
+[hidden]{display:none!important}
+#chat{background:#f4f6f1;padding:10px;border-radius:9px;margin-bottom:12px}
+.bubble{width:fit-content;max-width:88%;overflow-wrap:anywhere;box-shadow:0 1px 2px #0001;background:white}
+.bubble small{display:block;font-size:11px;margin-top:5px}
+.customer{margin-left:auto;background:#d4f7ce}
+#client .customer{margin-left:auto}
+#title,#list,#timeline,#error{overflow-wrap:anywhere}
+#error{color:#90190a;position:sticky;top:0;background:#fff4ea;z-index:3}
+#error:empty{margin:0}
+#auth{max-width:540px;margin:8vh auto}
+summary{cursor:pointer;font-weight:600;margin:6px 0}
+#thread{align-self:start}
+#client{max-width:600px;margin:auto}
+#client #chat{min-height:48vh;max-height:65vh}
+#timeline p{font-size:14px;border-left:2px solid #81b9ad;padding-left:12px}
+#config label{display:inline-block;margin:4px}
+input[type=checkbox]{accent-color:#076a59}
+@media(max-width:700px){header,main,section{padding:12px}#list{max-height:255px}#form input{width:60%}input,button,select{font-size:16px}h2{font-size:19px}}

@@ -1,110 +1,434 @@
-"""Single-process persistent service; no browser needed for background jobs."""
-import os, json, sqlite3, time, threading, hashlib, secrets, uuid, hmac
+"""Single-process persistent FastAPI service. Keep one process per database."""
+
+import os, json, time, threading, re, hmac, hashlib, uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
+from collections import deque
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from agent import initial, step, TEXT
-from tms import TMS
-DB=os.getenv('DB_PATH','rescue.db'); LOCK=threading.RLock(); STOP=threading.Event(); KEYS={}
-ADMIN=os.getenv('ADMIN_TOKEN',''); EVAL=os.getenv('ENABLE_EVAL','false').lower()=='true'; KEY=os.getenv('TMS_API_KEY','')
-def digest(x):return hashlib.sha256(x.encode()).hexdigest()
-def db():
- c=sqlite3.connect(DB);c.execute('PRAGMA journal_mode=WAL');c.executescript('CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY, tenant TEXT, awb TEXT, state TEXT, messages TEXT, UNIQUE(tenant,awb)); CREATE TABLE IF NOT EXISTS optouts(tenant TEXT, customer TEXT, PRIMARY KEY(tenant,customer)); CREATE TABLE IF NOT EXISTS brands(name TEXT PRIMARY KEY, config TEXT);');return c
-def save(s,m):
- with db() as c:c.execute('INSERT INTO cases VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,messages=excluded.messages',(s['id'],s['tenant'],s['awb'],json.dumps(s),json.dumps(m)))
-def load(i):
- with db() as c:r=c.execute('SELECT state,messages FROM cases WHERE id=?',(i,)).fetchone()
- if not r:raise HTTPException(404,'Unknown conversation')
- return tuple(map(json.loads,r))
-def rows(tenant=None):
- with db() as c:r=c.execute('SELECT state,messages FROM cases'+(' WHERE tenant=?' if tenant else ''),(tenant,) if tenant else ()).fetchall()
- return [tuple(map(json.loads,x)) for x in r]
-def add(m,role,text):
- if text:m.append(dict(role=role,text=text,at=time.time()))
-def start(e,key):
- tenant=digest(key);awb=e['awb']; customer=digest(str(e.get('customer',{}).get('phone') or awb)); l=e.get('customer',{}).get('preferred_language') or e.get('language') or 'en';l=l if l in TEXT else 'en'
- with LOCK,db() as c:
-  r=c.execute('SELECT id FROM cases WHERE tenant=? AND awb=?',(tenant,awb)).fetchone()
-  if r:return load(r[0])
-  opted=c.execute('SELECT 1 FROM optouts WHERE tenant=? AND customer=?',(tenant,customer)).fetchone()
-  s=dict(id=uuid.uuid4().hex,tenant=tenant,awb=awb,customer=customer,brand=e.get('brand','Demo'),reason=e.get('reason_code',''),city=e.get('address',{}).get('city',''),language=l,status='opt_out' if opted else 'open',created=time.time(),last_customer=time.time(),reminded=False,timeline=[],demo=key=='demo');m=[]
-  if not opted:add(m,'agent',initial(s))
-  save(s,m);return s,m
-def process(i,text,key):
- if not isinstance(text,str) or not 0<len(text.strip())<=2000:raise HTTPException(422,'Invalid message')
- with LOCK:
-  s,m=load(i)
-  if digest(key)!=s['tenant']:raise HTTPException(403,'Wrong workspace')
-  client=TMS(key)
-  def write(a,p):
-   token=s['id']+':'+a+':'+json.dumps(p,sort_keys=True)
-   if not s['demo']:client.write(s['awb'],a,p,token)
-   s['timeline'].append(dict(action=a,at=time.time()))
-   if a=='opt_out':
-    with db() as c:c.execute('INSERT OR IGNORE INTO optouts VALUES(?,?)',(s['tenant'],s['customer']))
-  try:reply=step(s,text,lambda pin:len(pin)==6 if s['demo'] else client.check(pin),write)
-  except Exception:raise HTTPException(503,'Carrier unavailable; retry confirmation safely')
-  add(m,'customer',text);add(m,'agent',reply);s['last_customer']=time.time();save(s,m);return {'messages':[{'text':reply}] if reply else []}
-def tick():
- with LOCK:
-  for s,m in rows():
-   if s['status']!='open':continue
-   age=time.time()-s['last_customer']
-   if s['reminded'] and age>=int(os.getenv('HANDOFF_SECONDS','3600')):s['status']='human';s['timeline'].append(dict(action='handoff',at=time.time()));save(s,m)
-   elif not s['reminded'] and age>=int(os.getenv('REMINDER_SECONDS','1800')):add(m,'agent',TEXT[s['language']][8]);s['reminded']=True;save(s,m)
-def worker():
- while not STOP.wait(10):
-  try:tick()
-  except Exception:pass
-  if KEY:
-   try:
-    for e in TMS(KEY).events():
-     if STOP.is_set():break
-     start(e,KEY)
-   except Exception:pass
+from fastapi.exceptions import RequestValidationError
+import requests
+import engine as core
+from engine import db, store, save, load, tick, start, process
+from policy import LANGS, ACTIONS
+from storage import digest
+
+DB = core.DB
+ADMIN = os.getenv("ADMIN_TOKEN", "")
+EVAL = os.getenv("ENABLE_EVAL", "false").lower() == "true"
+PUBLIC = os.getenv("PUBLIC_MODE", "false").lower() == "true"
+KEY = core.KEY
+STATIC = Path(__file__).with_name("static")
+_attempts = {}
+
+
 @asynccontextmanager
 async def lifespan(app):
- STOP.clear();threading.Thread(target=worker,daemon=True).start();yield;STOP.set()
-app=FastAPI(lifespan=lifespan)
+    core.DB, core.KEY = DB, KEY
+    store()
+    core.STOP.clear()
+    workers = [(tick, 10), (core.retry, 10)]
+    if KEY:
+        workers.append((core.poll_once, max(30, int(os.getenv("POLL_SECONDS", "180")))))
+    threads = [
+        threading.Thread(target=core.worker, args=task, daemon=True) for task in workers
+    ]
+    for t in threads:
+        t.start()
+    yield
+    core.STOP.set()
+    for t in threads:
+        t.join(timeout=0.5)
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.exception_handler(RequestValidationError)
+async def validation(r, exc):
+    return JSONResponse({"detail": "Invalid JSON request"}, 422)
+
+
+@app.middleware("http")
+async def protections(r, call_next):
+    core.DB, core.KEY = DB, KEY
+    if r.method == "POST":
+        length = r.headers.get("content-length", "")
+        if not length.isdigit() or len(length) > 8 or int(length) > 20000:
+            return JSONResponse({"detail": "Body too large or missing length"}, 413)
+        if r.headers.get("content-type", "").split(";")[0] != "application/json":
+            return JSONResponse({"detail": "JSON required"}, 415)
+        origin = r.headers.get("origin")
+        if origin and origin not in {
+            "https://" + r.headers["host"],
+            "http://" + r.headers["host"],
+        }:
+            return JSONResponse({"detail": "Cross-origin request denied"}, 403)
+        if r.url.path in ("/api/login", "/api/eval/conversations"):
+            now = time.monotonic()
+            ident = (
+                r.headers.get("fly-client-ip")
+                if os.getenv("FLY_APP_NAME")
+                else r.client.host
+                if r.client
+                else "local"
+            )
+            key = (ident, r.url.path)
+            if len(_attempts) > 5000:
+                for k in list(_attempts):
+                    if not _attempts[k] or _attempts[k][-1] < now - 60:
+                        _attempts.pop(k)
+            recent = _attempts.setdefault(key, deque())
+            while recent and recent[0] < now - 60:
+                recent.popleft()
+            if len(recent) >= (10 if key[1] == "/api/login" else 90):
+                return JSONResponse({"detail": "Try again later"}, 429)
+            recent.append(now)
+    try:
+        response = await call_next(r)
+    except Exception:
+        return JSONResponse({"detail": "Operation unavailable"}, 500)
+    response.headers.update(
+        {
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+            "Referrer-Policy": "no-referrer",
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        }
+    )
+    return response
+
+
+def signature(scope):
+    return hmac.new(ADMIN.encode(), scope.encode(), "sha256").hexdigest()
+
+
 def admin(r):
- if not ADMIN or not hmac.compare_digest(r.headers.get('Authorization',''),'Bearer '+ADMIN):raise HTTPException(401,'Operator token required')
-def ev():
- if not EVAL:raise HTTPException(404)
-@app.get('/')
-def home():return FileResponse('static/index.html')
-@app.get('/health')
-def health():return {'ok':True}
-@app.post('/api/eval/conversations')
-def evstart(d:dict):
- ev();key=d.get('tms_api_key');awb=d.get('awb')
- if not isinstance(key,str) or not key or not isinstance(awb,str):raise HTTPException(422)
- try:e=next((x for x in TMS(key).events(awb) if x['awb']==awb),None)
- except Exception:raise HTTPException(503,'Carrier unavailable')
- if not e:raise HTTPException(404)
- s,m=start(e,key);KEYS[s['tenant']]=key;return dict(conversation_id=s['id'],messages=[{'text':x['text']} for x in m if x['role']=='agent'][:1])
-@app.post('/api/eval/conversations/{i}/messages')
-def evmsg(i:str,d:dict):
- ev();s,_=load(i)
- if s['demo']:raise HTTPException(403)
- return process(i,d.get('text'),KEYS.get(s['tenant'],KEY))
-@app.post('/api/demo')
-def demo(r:Request,d:dict):
- admin(r);s,m=start(dict(awb='DEMO-'+uuid.uuid4().hex,reason_code=d.get('reason','CUSTOMER_NOT_REACHABLE'),language=d.get('language','en'),brand=d.get('brand','Demo'),address={'city':'Hyderabad'}),'demo');return dict(s=s,m=m)
-@app.get('/api/list')
-def listing(r:Request):
- admin(r);return [dict(s=s,m=m) for s,m in rows() if s['demo'] or (KEY and s['tenant']==digest(KEY))]
-@app.post('/api/chat/{i}')
-def chat(i:str,r:Request,d:dict):
- admin(r);s,_=load(i);return process(i,d.get('text'),'demo' if s['demo'] else KEY)
-@app.post('/api/takeover/{i}')
-def takeover(i:str,r:Request,d:dict):
- admin(r)
- with LOCK:
-  s,m=load(i)
-  if s['tenant'] not in (digest('demo'),digest(KEY)) or s['status'] in ('opt_out','resolved','closed'):raise HTTPException(403)
-  s['status']='open' if d.get('resume') else 'human';add(m,'operator',str(d.get('text',''))[:2000]);save(s,m)
- return {'ok':True}
-if __name__=='__main__':
- import uvicorn
- uvicorn.run(app,host='0.0.0.0',port=int(os.getenv('PORT','8000')))
+    if ADMIN:
+        if hmac.compare_digest(
+            r.headers.get("Authorization", "").encode(), ("Bearer " + ADMIN).encode()
+        ):
+            return
+        expiry, _, mac = r.cookies.get("ndr", "").partition(".")
+        if (
+            re.fullmatch("[0-9]{10}", expiry)
+            and int(expiry) > time.time()
+            and hmac.compare_digest(mac.encode(), signature("login:" + expiry).encode())
+        ):
+            return
+    raise HTTPException(401, "Operator token required")
+
+
+def ev(r):
+    if not EVAL:
+        raise HTTPException(404)
+    if not PUBLIC:
+        admin(r)
+
+
+@app.get("/")
+def home():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/health")
+def health():
+    with db() as c:
+        c.execute("SELECT 1")
+    return {"ok": True, "public_eval": bool(PUBLIC and EVAL)}
+
+
+@app.post("/api/login")
+def login(d: dict):
+    token = d.get("token")
+    if (
+        not ADMIN
+        or not isinstance(token, str)
+        or not hmac.compare_digest(token.encode(), ADMIN.encode())
+    ):
+        raise HTTPException(401, "Invalid operator token")
+    expiry = str(int(time.time()) + 28800)
+    response = JSONResponse({"ok": True})
+    response.set_cookie(
+        "ndr",
+        expiry + "." + signature("login:" + expiry),
+        max_age=28800,
+        httponly=True,
+        secure=os.getenv("SECURE_COOKIES", "false") == "true",
+        samesite="strict",
+    )
+    return response
+
+
+@app.post("/api/logout")
+def logout():
+    response = JSONResponse({"ok": True})
+    response.delete_cookie("ndr")
+    return response
+
+
+def capability(i, scope):
+    return i + "." + store().mac(scope + ":" + i)
+
+
+def verify(token, scope):
+    i = token.split(".")[0]
+    if not re.fullmatch(r"[a-f0-9]{32}", i) or not hmac.compare_digest(
+        token.encode(), capability(i, scope).encode()
+    ):
+        raise HTTPException(403, "Invalid conversation access")
+    return i
+
+
+@app.post("/api/eval/conversations")
+def evstart(r: Request, d: dict):
+    ev(r)
+    key, awb = d.get("tms_api_key"), d.get("awb")
+    if (
+        not isinstance(key, str)
+        or not re.fullmatch("[!-~]{1,512}", key)
+        or key == "demo"
+        or not isinstance(awb, str)
+        or not re.fullmatch("[A-Za-z0-9_-]{1,64}", awb)
+    ):
+        raise HTTPException(422, "Invalid AWB or key")
+    try:
+        e = next(
+            (
+                x
+                for x in core.client(key).events(awb)
+                if isinstance(x, dict) and x.get("awb") == awb
+            ),
+            None,
+        )
+    except requests.HTTPError as err:
+        if err.response is not None and err.response.status_code in (401, 403):
+            raise HTTPException(401, "TMS credentials rejected") from None
+        raise HTTPException(503, "Carrier unavailable") from None
+    except (requests.RequestException, RuntimeError):
+        raise HTTPException(503, "Carrier unavailable") from None
+    if not e:
+        raise HTTPException(404, "No open NDR")
+    try:
+        s, m = start(e, key, "eval")
+    except ValueError:
+        raise HTTPException(502, "Invalid carrier record") from None
+    messages = (
+        []
+        if s["status"] == "opt_out"
+        else [{"text": x["text"]} for x in m if x["role"] == "agent"][:1]
+    )
+    return dict(conversation_id=capability(s["id"], "eval"), messages=messages)
+
+
+@app.post("/api/eval/conversations/{id}/messages")
+def evmsg(id: str, r: Request, d: dict):
+    ev(r)
+    i = verify(id, "eval")
+    if load(i)[0]["demo"]:
+        raise HTTPException(403)
+    return process(i, d.get("text"))
+
+
+def owned(i):
+    s, m = load(i)
+    if not (s["demo"] or (KEY and s["tenant"] == digest(KEY))):
+        raise HTTPException(403, "Wrong workspace")
+    return s, m
+
+
+def detail(s, m):
+    fields = (
+        "id",
+        "ndr",
+        "awb",
+        "language",
+        "status",
+        "brand",
+        "reason",
+        "created",
+        "demo",
+        "timeline",
+        "outcome",
+        "sync_error",
+        "confirmed",
+        "attempted_at",
+        "source",
+        "voice",
+    )
+    return dict(s={k: s[k] for k in fields if k in s}, m=m)
+
+
+def brand_name(value):
+    if not isinstance(value, str) or not 0 < len(value.strip()) <= 80:
+        raise HTTPException(422, "Invalid brand")
+    return value.strip()
+
+
+@app.post("/api/demo")
+def demo(r: Request, d: dict):
+    admin(r)
+    reason = d.get("reason", "CUSTOMER_NOT_REACHABLE")
+    if (
+        reason
+        not in (
+            "CUSTOMER_NOT_REACHABLE",
+            "FUTURE_DELIVERY_REQUESTED",
+            "ADDRESS_ISSUE",
+            "COD_NOT_READY",
+            "CUSTOMER_REFUSED",
+            "NOT_ORDERED",
+            "REFUSED",
+        )
+        or d.get("language", "en") not in LANGS
+    ):
+        raise HTTPException(422, "Invalid reason or language")
+    s, m = start(
+        dict(
+            awb="DEMO-" + uuid.uuid4().hex,
+            reason_code=reason,
+            language=d.get("language", "en"),
+            brand=brand_name(d.get("brand", "Demo")),
+            address={"city": "Hyderabad"},
+        ),
+        "demo",
+    )
+    return detail(s, m)
+
+
+def summaries():
+    with db() as c:
+        data = c.execute(
+            "SELECT summary FROM cases WHERE tenant IN (?,?) ORDER BY touched DESC",
+            (digest("demo"), digest(KEY) if KEY else ""),
+        ).fetchall()
+    return [json.loads(row[0]) for row in data]
+
+
+@app.get("/api/list")
+def listing(r: Request, page: int = 1):
+    admin(r)
+    if page < 1:
+        raise HTTPException(422)
+    return [detail(*owned(x["id"])) for x in summaries()[(page - 1) * 50 : page * 50]]
+
+
+@app.get("/api/overview")
+def overview(
+    r: Request,
+    workspace: str = "all",
+    status: str = "",
+    search: str = "",
+    page: int = 1,
+):
+    admin(r)
+    if page < 1 or workspace not in ("all", "demo", "sandbox"):
+        raise HTTPException(422)
+    items = [
+        x
+        for x in summaries()
+        if workspace == "all" or x["demo"] == (workspace == "demo")
+    ]
+    results = [
+        x
+        for x in items
+        if (not status or x["status"] == status)
+        and search.lower()
+        in (" ".join((x["awb"], x["brand"], x["reason"], x["ndr"]))).lower()
+    ]
+    with db() as c:
+        poll = c.execute("SELECT value FROM metadata WHERE name='poll'").fetchone()
+    return dict(
+        metrics=core.metrics(items),
+        items=results[(page - 1) * 40 : page * 40],
+        total=len(results),
+        polling=bool(KEY),
+        poll=json.loads(poll[0]) if poll else None,
+        brands=sorted({x["brand"] for x in items}),
+    )
+
+
+@app.get("/api/cases/{i}")
+def case(i: str, r: Request):
+    admin(r)
+    return detail(*owned(i))
+
+
+@app.post("/api/chat/{i}")
+def chat(i: str, r: Request, d: dict):
+    admin(r)
+    owned(i)
+    return process(i, d.get("text"))
+
+
+@app.post("/api/takeover/{i}")
+def takeover(i: str, r: Request, d: dict):
+    admin(r)
+    owned(i)
+    return core.takeover(i, d)
+
+
+@app.get("/api/brand")
+def brand(r: Request, name: str):
+    admin(r)
+    return core.config(brand_name(name))
+
+
+@app.post("/api/brand")
+def set_brand(r: Request, d: dict):
+    admin(r)
+    name = brand_name(d.get("name"))
+    cfg = {k: d.get(k) for k in ("tone", "languages", "actions")}
+    if cfg["tone"] not in ("friendly", "direct"):
+        raise HTTPException(422, "Invalid tone")
+    for k, options in (("languages", LANGS), ("actions", ACTIONS)):
+        v = cfg[k]
+        if (
+            not isinstance(v, list)
+            or (k == "languages" and not v)
+            or not all(t in options for t in v)
+        ):
+            raise HTTPException(422, "Invalid policy")
+    with db() as c:
+        c.execute("INSERT OR REPLACE INTO brands VALUES(?,?)", (name, json.dumps(cfg)))
+    return cfg
+
+
+@app.post("/api/link/{i}")
+def customer_link(i: str, r: Request):
+    admin(r)
+    owned(i)
+    return {"fragment": "#chat=" + capability(i, "chat")}
+
+
+@app.get("/api/customer")
+@app.post("/api/customer")
+def customer(r: Request, d: dict | None = None):
+    i = verify(r.headers.get("X-Chat-Token", ""), "chat")
+    if r.method == "POST":
+        process(i, (d or {}).get("text"))
+    s, m = load(i)
+    return {
+        "messages": m,
+        "status": s["status"],
+        "demo": s["demo"],
+        "brand": s["brand"],
+    }
+
+
+def run():
+    import uvicorn
+
+    uvicorn.run(
+        app,
+        host=os.getenv("BIND", "127.0.0.1"),
+        port=int(os.getenv("PORT", "8000")),
+        access_log=False,
+    )
+
+
+if __name__ == "__main__":
+    run()
