@@ -1,31 +1,56 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dellivery · NDR Rescue</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/desk.js"></script></head>
-<body><header><div><b>DELLIVERY / NDR RESCUE</b><span id="subtitle">Delivery recovery operations</span></div><button id="logout" hidden>Sign out</button></header>
-<main><p role="alert" id="error"></p>
-<section id="auth" hidden><h2>Operator sign in</h2><form class="row" id="login"><input type="password" aria-label="Operator token" placeholder="Operator token" id="token" autocomplete="current-password" required><button>Unlock</button></form><p><small>Use the private token generated during setup. Customers can open their own chat link directly.</small></p></section>
+<title>NDR Rescue · Recovery Inbox</title><link rel="stylesheet" href="/static/style.css"><script defer src="/static/desk.js"></script></head>
+<body>
+<header><div class="bar">
+<div class="brand"><span class="logo" data-icon="package"></span>NDR Rescue</div>
+<nav id="nav" hidden aria-label="Main"><button data-page="inbox" aria-current="page"><i data-icon="inbox"></i>Inbox</button><button data-page="analytics"><i data-icon="chart"></i>Analytics</button><button data-page="settings"><i data-icon="sliders"></i>Brand Settings</button></nav>
+<div id="account" hidden><label class="switch"><i data-icon="layers"></i><select id="workspace" aria-label="Workspace"><option value="demo">Demo</option><option value="sandbox">TMS sandbox</option></select></label>
+<details id="profile"><summary aria-label="Operator profile"><span class="avatar forest">OP</span><i data-icon="down"></i></summary><div class="popover"><b>Operator</b><small>Private desk access</small><button id="logout"><i data-icon="logout"></i>Sign out</button></div></details></div>
+<span id="guestMark" class="tag" hidden>Customer chat</span>
+</div></header>
+<main>
+<p id="error" role="alert"></p><div id="notice" role="status"></div>
+<div id="loading">Connecting to the desk…</div>
+<section id="auth" hidden>
+<div class="mast"><svg viewBox="0 0 410 120" aria-hidden="true"><path d="M-16 62Q30 126 86 65C120 26 164 58 180 72S261 100 276 62 339 25 427 75" stroke="#70bfa2" stroke-width="2" stroke-dasharray="5 6" fill="none"/><circle cx="86" cy="65" r="8" fill="#16815e" stroke="#fff" stroke-width="4"/><circle cx="320" cy="42" r="8" fill="#16815e" stroke="#fff" stroke-width="4"/><path d="m205 19 38 19v42l-38 20-39-20V38Z" fill="#087653"/><path d="m205 19 38 19-38 20-39-20Z" fill="#7cd8af"/><path d="m205 58 38-20v42l-38 20Z" fill="#105941"/><path d="m185 29 39 20v17" stroke="#d4f9e6" fill="none" stroke-width="6"/><path d="m176 67 16 8" stroke="#c9f8e3" stroke-width="3"/></svg></div>
+<div class="signin"><div class="eyebrow">Operator workspace</div><h1>Recovery Inbox</h1><p>Sign in to manage failed deliveries and customer conversations.</p>
+<form id="login"><label for="token">Operator token</label><input type="password" id="token" autocomplete="current-password" placeholder="Enter your private token" required><button class="primary">Sign in <i data-icon="arrow"></i></button></form>
+<small><i data-icon="lock"></i> Customers can use their own chat link.</small></div></section>
 <div id="client"></div>
 <div id="desk" hidden>
-<section><div class="row"><h2>Operations overview</h2>
-<select aria-label="Workspace" id="workspace"><option value="all">All shipments</option><option value="sandbox">TMS sandbox</option><option value="demo">Demo only</option></select></div>
-<div id="metrics"></div><p><small>Rescued means a confirmed slot, address fix or prepaid request per contacted shipment. Delivery success needs later carrier data. Costs are estimates.</small></p>
-<small id="poll"></small></section>
-<section><div class="row">
-<select id="reason" aria-label="Reason"><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>COD_NOT_READY</option><option>NOT_ORDERED</option><option>CUSTOMER_REFUSED</option><option>FUTURE_DELIVERY_REQUESTED</option></select>
-<select id="language" aria-label="Language"><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="ta">Tamil</option></select>
-<input aria-label="Brand" id="brand" list="brands" value="Demo" maxlength="80"><datalist id="brands"></datalist>
-<button id="create">New demo shipment</button></div>
-<details id="settings"><summary>Brand rules</summary><form id="config">
-<p id="editing"></p><label>Tone <select id="tone"><option>friendly</option><option>direct</option></select></label><fieldset id="languages"><legend>Languages</legend></fieldset><fieldset id="actions"><legend>Allowed actions</legend></fieldset>
-<button>Save rules</button> <span role="status" id="saved"></span></form></details>
-<small>Demo actions stay local. Sandbox confirmations update the carrier.</small></section>
-<article><section><h3>Shipments</h3><div class="row"><input type="text" id="search" placeholder="AWB, brand or reason" aria-label="Search shipments">
-<select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option>open</option><option>resolved</option><option>human</option><option>syncing</option><option>opt_out</option><option>closed</option></select></div>
-<div id="list"></div><div class="row"><button id="prev">Previous</button><small id="count"></small><button id="next">Next</button></div></section>
-<section id="thread"><h3 id="title">Customer conversation</h3><p id="info">Select a shipment to open its chat.</p>
-<div id="chat" role="log"></div>
-<form id="form" class="row" hidden><input type="text" id="text" aria-label="Customer message" placeholder="Customer message" required maxlength="2000" autocomplete="off"><button>Send</button></form>
-<div id="ops" hidden><p class="row"><button id="link">Open customer chat</button><button id="take">Human takeover</button><button id="resume">Resume agent</button></p>
-<form id="reply" class="row" hidden><input type="text" id="operator" aria-label="Operator message" placeholder="Operator message" required maxlength="2000"><button>Reply as operator</button></form>
-<h3>Shipment timeline</h3><div id="timeline"></div></div></section></article>
+<div class="titlebar"><div><h1 id="heading">Recovery Inbox</h1><div class="line meta"><span id="connection" class="dot">Connected</span><span id="poll"></span><button id="refresh" class="bare" aria-label="Refresh workspace"><i data-icon="refresh"></i></button></div></div>
+<div class="line" id="demoTools">
+<select id="reason" aria-label="Reason"><option value="CUSTOMER_NOT_REACHABLE">Unreachable</option><option value="ADDRESS_ISSUE">Address issue</option><option value="COD_NOT_READY">Cash unavailable</option><option value="NOT_ORDERED">Not ordered</option><option value="CUSTOMER_REFUSED">Refused</option><option value="FUTURE_DELIVERY_REQUESTED">Future delivery</option></select>
+<select id="language" aria-label="Language"><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="ta">Tamil</option><option value="te">Telugu</option></select>
+<details id="options"><summary aria-label="Demo options"><i data-icon="sliders"></i></summary><div class="popover"><label>Customer name<input id="demoName" maxlength="80" placeholder="Optional alias"></label><label>Demo brand<input id="demoBrand" list="brands" value="Demo" maxlength="80"></label></div></details>
+<button id="create" class="primary"><i data-icon="plus"></i>New demo</button></div>
+</div>
+<div id="metrics"></div>
+<div id="inbox" class="panes">
+<section id="queue"><div class="pad">
+<div class="spread"><h2>Shipments <span id="count"></span></h2><select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option value="open">Open</option><option value="human">Human</option><option value="resolved">Resolved</option><option value="syncing">Syncing</option><option value="opt_out">Opted out</option><option value="closed">Closed</option></select></div>
+<label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Search name, AWB or brand" aria-label="Search shipments" maxlength="100"></label>
+</div><div id="list"></div><div class="spread pagination"><span id="pagecount"></span><div class="line"><button id="prev" aria-label="Previous page"><i data-icon="left"></i></button><button id="next" aria-label="Next page"><i data-icon="right"></i></button></div></div></section>
+<section id="thread">
+<div class="threadhead"><button class="bare narrow" id="back" aria-label="Back to shipments"><i data-icon="left"></i></button><span class="avatar" id="avatar" hidden></span><div class="identity"><h2 id="person">Customer conversation</h2><small id="title">Select a shipment</small></div><button id="link" aria-label="Open customer chat" title="Open customer chat" hidden><i data-icon="external"></i></button></div>
+<div id="ops" hidden><span id="info"></span><button id="take"><i data-icon="user"></i>Take over</button><button id="resume"><i data-icon="bot"></i>Resume assistant</button></div>
+<div id="chat" role="log" aria-live="polite"></div>
+<div id="compose" hidden>
+<div class="line" id="roles"><button id="asCustomer">Customer</button><button id="asOperator">Operator</button></div>
+<form id="form" class="line"><input id="text" aria-label="Customer message" type="text" placeholder="Type a customer message" required maxlength="2000" autocomplete="off"><button class="primary" aria-label="Send customer message"><i data-icon="send"></i></button></form>
+<form id="reply" class="line" hidden><input type="text" id="operator" aria-label="Operator message" placeholder="Reply as operator" required maxlength="2000"><button class="primary" aria-label="Send operator reply"><i data-icon="send"></i></button></form>
+<small id="hint"></small></div><small id="closed" hidden></small>
+</section>
+<aside id="side"><section class="pad"><h2><i data-icon="box"></i>Shipment details</h2><dl id="details"></dl></section>
+<section class="pad activity"><h2><i data-icon="history"></i>Activity timeline</h2><div id="timeline"></div></section></aside>
+</div>
+<section id="analytics" hidden><h2>Recovery performance</h2><p id="basis"></p><div id="totals"></div><div id="charts"></div><p id="cost"></p>
+<small>Posted means the conversation contains an outgoing message. A response is a customer turn. Rescue rate uses confirmed reattempts, address fixes and prepaid requests divided by chats with a posted message. These are recovery actions. Delivery success and RTO reduction require later carrier evidence.</small></section>
+<section id="settingsPanel" hidden><details id="settings"><summary>Brand rules</summary>
+<p>Rules apply to this brand in both workspaces. The assistant checks them again before a confirmed action.</p>
+<form id="config"><div class="line"><label>Brand name<input id="brand" list="brands" value="Demo" maxlength="80" required></label><datalist id="brands"></datalist><label>Tone<select id="tone"><option value="friendly">Friendly</option><option value="direct">Direct</option></select></label></div>
+<fieldset id="languages"><legend>Languages</legend></fieldset><fieldset id="actions"><legend>Allowed actions</legend></fieldset>
+<button class="primary">Save rules</button> <span role="status" id="saved"></span></form></details></section>
+<footer><span id="workspaceNote"></span><span>Delivery recovery · IST</span></footer>
 </div></main></body></html>
