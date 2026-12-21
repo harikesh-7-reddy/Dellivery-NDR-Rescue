@@ -25,6 +25,8 @@ def main():
         TMS_API_KEY="",
         ADMIN_TOKEN="",
         APP_SECRET="",
+        PYTHONUTF8="1",
+        SECURE_COOKIES="false",
         VOICE_ENABLED="false",
         DB_PATH=":memory:",
         REMINDER_SECONDS="1800",

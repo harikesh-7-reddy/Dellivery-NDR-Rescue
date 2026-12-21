@@ -291,7 +291,9 @@ def _decide(s, t, check, write, today=None):
     time_hint = has(
         r"morning|afternoon|evening|subah|shaam|सुबह|शाम|காலை|மாலை|ఉదయం|సాయంత్రం|\d\s*(?:am|pm)\b"
     )
-    online = has(r"\b(?:upi|online|prepaid|payment link)\b|ऑनलाइन|ஆன்லைன்|ஆன்லைனில்|ఆన్‌లైన్|ఆన్లైన్")
+    online = has(
+        r"\b(?:upi|online|prepaid|payment link)\b|ऑनलाइन|ஆன்லைன்|ஆன்லைனில்|ఆన్‌లైన్|ఆన్లైన్"
+    )
     refusal = has(r"\bcancel\b|return it|never ordered|रद्द|ரத்து|రద్దు")
     if (online and (time_hint or refusal or has("change.*address"))) or (
         refusal and time_hint and not has(r"cancel (?:the )?slot")
@@ -380,11 +382,14 @@ def _decide(s, t, check, write, today=None):
                 d["landmark"] = m[1].strip()
         if (
             d.get("line1")
+            and s.get("last_prompt") == say(s, "landmark")
             and not d.get("landmark")
             and not m
             and not pin
             and len(t) > 2
-            and not has(r"address|wrong|pincode|^\d|^yes|^no|^(?:ok|sure)$")
+            and not has(
+                r"address|wrong|pincode|house|flat|plot|^\d|^yes|^no|^(?:ok|sure)$"
+            )
         ):
             d["landmark"] = t
         if not m and re.match(r"^[a-zA-Z]?-?\d{1,4}\b", t) and not pin:
