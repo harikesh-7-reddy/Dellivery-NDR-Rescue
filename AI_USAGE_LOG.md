@@ -10,3 +10,12 @@ At runtime no generative model receives conversations. Local deterministic polic
 ## Recovery Inbox upgrade on 21 December 2026
 
 Codex adapted the existing FastAPI and browser implementation, added multilingual behavior, session and replay protections, workspace analytics, migrations and a private Fly update utility. It generated and executed local browser and API tests, compared the authorized pilot data, checked the existing host anonymously and ran a limited live carrier round trip. The Fly CLI and Twilio provider were substituted for automated deployment and phone tests. No cloud update or public settings change was made in this workspace. The layout follows written requirements because no reference screenshot was supplied with the text.
+
+## 23 December 2026
+
+ChatGPT Codex built regression cases for conflicting delivery slots, negative
+instructions, opt-outs, PIN correction and language changes. It updated the
+deterministic agent and the browser runner, exercised the local evaluator with
+a simulated carrier, and replayed the private fixtures offline. No customer
+records or credentials are included in the change. See
+[the multilingual QA notes](docs/qa-2026-12-23.md) for scope and limitations.

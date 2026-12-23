@@ -172,7 +172,8 @@ def main():
         s.bind(("127.0.0.1", 0))
         url = "http://127.0.0.1:" + str(s.getsockname()[1])
     with sync_playwright() as p:
-        path = os.getenv("BROWSER_PATH")
+        # An empty executable_path makes Playwright try to launch the current folder.
+        path = os.getenv("BROWSER_PATH", "").strip() or None
         browser = p.chromium.launch(executable_path=path, headless=True)
         try:
             check(browser, url)

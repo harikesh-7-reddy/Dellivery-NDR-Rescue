@@ -30,13 +30,18 @@ Save these generated values privately before stopping the process. Changing APP_
 
 ## Tests and data
 
+Run `python -m unittest discover -q` for the offline unit and API suite without
+the private pilot. For multilingual examples, test coverage and current limits,
+see [December 23 QA](docs/qa-2026-12-23.md). The December 22 tests covered the
+earlier deployed version. This change still needs deployment and a live check.
+
 - `python run_tests.py` runs offline suites including an actual local Chromium session. BROWSER_PATH can point to an existing browser executable. `--pilot PATH` compares the local redaction to the extracted original. `--live` creates a disposable sandbox tenant and performs real writes. `--url HTTPS_URL` also checks a previously deployed installation from this computer.
 - Pilot JSONL files are included only in the private ZIP. For a Git clone, run `python import_pilot.py PATH_TO_ORIGINAL_PILOT.zip` with an authorized copy first. The server itself needs neither dataset. No customer names, phone fields or original street lines are kept in the events fixture. The contest conversations include simulated address examples.
 - The competition page names d2fx6o52qv8n2b.cloudfront.net. The older pilot README points to a different hostname. The application uses the competition endpoint verified during testing.
 
 ## Feature status and AI usage
 
-Polling, durable write-back, serviceability, multilingual confirmation, reminders, takeover, scoped chat, brand controls and estimated costs are implemented. Live carrier tests use the sandbox. The phone adapter is consent-gated and tested with a substitute provider. The existing private host was reachable. This upgrade still needs owner-authorized installation and live verification. See REQUIREMENTS_MATRIX.md, PROJECT_STATUS.md and TEST_REPORT.md. AI assisted with coding, tests, debugging and documentation. AI_USAGE_LOG.md describes the division of work. Review and understand every file before attesting to authorship.
+Polling, durable write-back, serviceability, multilingual confirmation, reminders, takeover, scoped chat, brand controls and estimated costs are implemented. Live carrier tests use the sandbox. The phone adapter is consent-gated and tested with a substitute provider. The December 22 operator log reported five successful evaluator checks on the deployed build using disposable sandbox shipments. See REQUIREMENTS_MATRIX.md, PROJECT_STATUS.md and TEST_REPORT.md. AI assisted with coding, tests, debugging and documentation. AI_USAGE_LOG.md describes the division of work. Review and understand every file before attesting to authorship.
 
 
 ## Current release

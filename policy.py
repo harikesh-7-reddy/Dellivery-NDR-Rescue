@@ -198,13 +198,20 @@ def allowed(s, a):
 
 
 def wants_stop(x):
-    return bool(
-        re.search(
-            r"^(?:please\s+)?stop\b(?!\s+wasting)|\b(?:unsubscribe|opt[ -]?out)\b|(?:stop|no more|don't|do not) (?:sending )?(?:messages?|messaging|texts?|contact|calling|texting)|\bmessages? (?:mat bhej|band)|संदेश बंद|मैसेज मत|संदेश मत|செய்தி அனுப்ப வேண்டாம்|தொடர்பு கொள்ள வேண்டாம்|मैसेज बंद|संपर्क न करें|సందేశాలు పంపవద్దు|మెసేజ్ చేయొద్దు|msg mat|message mat|do not (?:send|contact)|don.t send me",
-            x.strip(),
-            re.I,
-        )
-    )
+    """A contact opt-out takes priority, even after a case is resolved."""
+    text = " ".join(x.lower().replace("’", "'").split())
+    return bool(re.search(
+        r"^(?:please )?stop\b(?! wasting)|\b(?:unsubscribe|opt[ -]?out)\b"
+        r"|(?:stop|no more|don't|dont|do not) (?:send(?:ing)? )?(?:me )?"
+        r"(?:(?:any|more|further|anymore|any more|these|such) )?"
+        r"(?:messages?|msgs?|messaging|texts?|contact|calling|texting|sms|whatsapp)\b"
+        r"|(?:don't|dont|do not) send (?:me )?(?:anything|any more)\b"
+        r"|\b(?:messages?|msgs?) (?:mat bhej|mat|band)\b"
+        r"|संदेश बंद|मैसेज मत|संदेश मत|मैसेज बंद|संपर्क न करें"
+        r"|செய்தி(?:கள்)? அனுப்ப வேண்டாம்|தொடர்பு கொள்ள வேண்டாம்"
+        r"|సందేశాలు (?:పంపవద్దు|పంపొద్దు)|మెసేజ్ చేయొద్దు",
+        text,
+    ))
 
 
 COMMERCIAL = r"discount|refund|cashback|free (?:shipping|delivery)|money back|छूट|रि[फफ़]+ंड|मुफ्त|मुफ़्त|தள்ளுபடி|இலவச|பணத்தைத் திருப்பி|డిస్కౌంట్|రీఫండ్|ఉచిత|మనీ బ్యాక్|rifund|free mein"

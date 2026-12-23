@@ -76,9 +76,46 @@ TEXT = {
 }
 
 
+# The same vocabulary drives intent routing and extraction, including split replies.
+DAYS = {
+    3: r"\bin (?:3|three) days\b|तीन दिन बाद|மூன்று நாட்கள் கழித்து|మూడు రోజుల తర్వాత",
+    2: (r"\b(?:day after tomorrow|in (?:two|2) days|ellundi|parso|naalai marunaal)\b"
+        r"|ఎల్లుండి|परसों|நாளை மறுநாள்|நாளை மறுதினம்|மறுநாள்"),
+    1: r"\b(?:tomorrow|kal|naalai|repu)\b|कल|நாளை|రేపు",
+    0: r"\b(?:today|aaj|ivala)\b|आज|இன்று|ఇవాళ|ఈ రోజు",
+}
+SLOTS = {
+    "morning": r"\b(?:morning|subah|kaalai|udayam)\b|सुबह|காலை|ఉదయం",
+    "afternoon": r"\b(?:afternoon|dopahar|dopaher|dopehar|mathiyam|madhyanam)\b|दोपहर|மதியம்|మధ్యాహ్నం",
+    "evening": r"\b(?:evening|shaam|sham|maalai|saayantram)\b|शाम|மாலை|సాయంత్రం",
+}
+# Consume longer phrases first so "day after tomorrow" counts as one choice.
+DAY_TOKEN = re.compile("|".join(f"(?P<day{k}>{v})" for k, v in DAYS.items()))
+CLOCK = re.compile(r"\b(1[0-2]|[1-9])(?::[0-5]\d)?\s*(am|pm)\b")
+LANGUAGE_ONLY = re.compile(
+    r"(?:(?:reply in|switch to|speak|please) )?"
+    r"(?:english|hinglish|hindi|tamil|telugu)(?: please| mein| la)?"
+    r"|हिंदी में|हिन्दी में|తెలుగులో(?: చెప్పండి| మాట్లాడండి)?|தமிழில்(?: சொல்லுங்கள்)?"
+)
+
+
+def schedule_parts(x):
+    days = [int(m.lastgroup[3:]) for m in DAY_TOKEN.finditer(x)]
+    dates = re.findall(r"\d{4}-\d{2}-\d{2}", x)
+    slots = {slot for slot, pattern in SLOTS.items() if re.search(pattern, x)}
+    clocks = CLOCK.findall(x)
+    invalid = len(clocks) > 1
+    for hour, period in clocks:
+        clock = int(hour) % 12 + 12 * (period == "pm")
+        if clock < 6 or clock >= 22:
+            invalid = True
+        slots.add("morning" if clock < 12 else "afternoon" if clock < 17 else "evening")
+    return days, dates, slots, invalid or len(slots) > 1
+
+
 def lang(t, old="en"):
     if re.search(
-        r"[ఀ-౿]|\b(repu|ellundi|ivala|saayantram|udayam|telugu|cheyandi)\b", t, re.I
+        r"[ఀ-౿]|\b(repu|ellundi|ivala|saayantram|udayam|madhyanam|telugu|cheyandi)\b", t, re.I
     ):
         return "te"
     if re.search(r"\b(tamil|tamil la)\b", t, re.I):
@@ -88,13 +125,13 @@ def lang(t, old="en"):
     if re.search(r"\bhinglish\b", t, re.I):
         return "hinglish"
     if re.search("[\u0b80-\u0bff]", t) or re.search(
-        r"\b(naalai|kaalai|vendam|maalai)\b", t, re.I
+        r"\b(naalai|kaalai|vendam|maalai|mathiyam)\b", t, re.I
     ):
         return "ta"
     if re.search("[\u0900-\u097f]", t):
         return "hi"
     if re.search(
-        r"\b(haan|nahi|kal|parso|aaj|karo|bhej|chahiye|hai|tha|paas|shaam|subah|kijiye|wapas|bhai|batao)\b",
+        r"\b(haan|nahi|kal|parso|aaj|karo|bhej|chahiye|hai|tha|paas|shaam|subah|dopahar|kijiye|wapas|bhai|batao)\b",
         t,
         re.I,
     ):
@@ -164,7 +201,7 @@ def step(s, t, check, write, today=None):
 
 def _decide(s, t, check, write, today=None):
     t = t.strip()
-    x = t.lower().replace("’", "'")
+    x = " ".join(t.lower().replace("’", "'").split())
     substitutions = {
         r"\b(tmrw|tmrwz|tmr|tomorow|tommorow|tommorrow|tmrw|tomrw|tomoro)\b": "tomorrow",
         r"\b(mrng|mornin|morng|mornng)\b": "morning",
@@ -181,6 +218,9 @@ def _decide(s, t, check, write, today=None):
         x = re.sub(pattern, replacement, x)
     policy = s.get("policy", DEFAULT)
     requested = lang(x, s["language"])
+    # Detect the script before converting native decimal digits for the carrier.
+    t = re.sub(r"\d", lambda m: str(int(m[0])), t)
+    x = re.sub(r"\d", lambda m: str(int(m[0])), x)
     s["language"] = (
         requested if requested in policy["languages"] else policy["languages"][0]
     )
@@ -241,6 +281,11 @@ def _decide(s, t, check, write, today=None):
         r"\b(human|operator|agent|supervisor|call me|call back|insaan|customer care|person|real someone|representative|executive|talk to someone|speak to someone|kisi se baat|support team)\b|इंसान|कॉल करो|बात कर|प्रतिनिधि|மனித|அழைக்கவும்|பேச வேண்டும்|ஊழியர்|మనిషి|మాట్లాడాలి|ఫోన్ చేయండి"
     ):
         return human()
+    if LANGUAGE_ONLY.fullmatch(x.rstrip(".!।?")):
+        if pending:
+            s["pending"] = pending
+            return L[1] + summary(s, *pending) + ". " + say(s, "confirm")
+        return initial(s)
     if pending and re.fullmatch(
         r"(?:yes(?:[, ]+(?:correct|please|confirm(?: it)?|book it|go ahead|that is correct|that's right))?|yep|sure|go ahead|please confirm|yes please confirm|book it|sounds good|that works|bilkul|haan?(?:[, ]+(?:sahi hai|kar do|ji|confirm))?|ji haan|correct|confirmed|confirm|ok(?:ay)?|हाँ(?:[, ]+सही है)?|हां(?:[, ]+सही है)?|सही है|ஆம்(?:[, ]+சரி)?|சரி|ஆமாம்|aama|అవును|సరే|avunu|ठीक है|जी हाँ|कर दो|👍)[.!। ]*",
         x,
@@ -259,10 +304,28 @@ def _decide(s, t, check, write, today=None):
         s.update(status="resolved", outcome=a, confirmed=p)
         return L[2] + " " + summary(s, a, p)
     if has(
+        r"wapas mat|vapas mat|वापस मत|திருப்பி அனுப்ப வேண்டாம்|వెనక్కి పంప(?:వద్దు|ొద్దు)|రద్దు చేయవద్దు|"
         r"don't (?:want to )?(?:cancel|return|send it back)|do not (?:want to )?(?:cancel|return)|not (?:a )?cancel|cancel (?:nahi|mat)|रद्द नहीं|ரத்து செய்ய வேண்டாம்|రద్దు వద్దు"
     ):
         reset()
         return say(s, "keep")
+    days, dates, slots, ambiguous = schedule_parts(x)
+    time_hint = bool(slots)
+    schedule = bool(days or dates or slots)
+    if has(r"\bcancel (?:the |my )?(?:delivery )?(?:slot|time|appointment)\b"):
+        reset()
+        return dates_allowed()
+    # "I was not home, kal shaam" describes a missed attempt, not a refusal.
+    timing_request = re.sub(
+        r"\b(?:was|were) not (?:at )?home\b|\bnahi (?:tha|thi|the)\b|नहीं (?:था|थी|थे)",
+        "", x,
+    )
+    if schedule and re.search(
+        r"\b(?:not|nahi|mat)\b|नहीं|मत आ|வேண்டாம்|வராதீர்கள்|వద్దు|కాదు|రావద్దు",
+        timing_request,
+    ):
+        reset()
+        return dates_allowed()
     if has(
         r"not tomorrow|kal nahi|कल नहीं|நாளை வேண்டாம்|రేపు వద్దు|next week|agle hafte|अगले हफ्ते|அடுத்த வாரம்|వచ్చే వారం|sunday|रविवार|ஞாயிறு|ఆదివారం"
     ):
@@ -284,19 +347,18 @@ def _decide(s, t, check, write, today=None):
         reset()
         return initial(s)
     if has(
+        r"(?:do not|don't) (?:send|want|need)(?: me)? (?:a |the |any )?(?:payment|upi|pay|prepaid) link"
+        r"|(?:payment link|upi link|पेमेंट लिंक) (?:mat|मत)|(?:ఆన్లైన్|ఆన్‌లైన్|యూపీఐ) వద్దు|"
         r"(?:do not|don't|dont) want (?:to pay|online|prepaid|a payment|a refund)|(?:upi|online|prepaid) (?:nahi|नहीं)|(?:ऑनलाइन|ஆன்லைன்) (?:नहीं|வேண்டாம்)"
     ):
         reset()
         return L[4]
-    time_hint = has(
-        r"morning|afternoon|evening|subah|shaam|सुबह|शाम|காலை|மாலை|ఉదయం|సాయంత్రం|\d\s*(?:am|pm)\b"
-    )
     online = has(
         r"\b(?:upi|online|prepaid|payment link)\b|ऑनलाइन|ஆன்லைன்|ஆன்லைனில்|ఆన్‌లైన్|ఆన్లైన్"
     )
     refusal = has(r"\bcancel\b|return it|never ordered|रद्द|ரத்து|రద్దు")
-    if (online and (time_hint or refusal or has("change.*address"))) or (
-        refusal and time_hint and not has(r"cancel (?:the )?slot")
+    if (online and (schedule or refusal or has("change.*address"))) or (
+        refusal and schedule and not has(r"cancel (?:the )?slot")
     ):
         reset()
         return say(s, "clarify")
@@ -338,12 +400,14 @@ def _decide(s, t, check, write, today=None):
             "address|pincode|landmark|पता|முகவரி|near |house |flat |plot |पिनकोड|பின்கோடு|చిరునామా|పిన్‌కోడ్|moved house|shifted to"
         )
         or ("ADDRESS" in s["reason"] or "address_draft" in s)
-        and not time_hint
-        and not has(r"tomorrow|today|\bkal\b|aaj|parso|कल|நாளை|\d{4}-\d{2}-\d{2}")
+        and not schedule
         or has(r"(?<!\d)\d{6}(?!\d)")
     ):
         d = s.setdefault("address_draft", {})
         pin = re.findall(r"(?<!\d)\d{5,6}(?!\d)", t)
+        if len(set(pin)) > 1:
+            d.pop("pincode", None)
+            return say(s, "pincode")
         if pin:
             d["pincode"] = pin[-1]
         elif has(r"(?<!\d)\d{4,}(?!\d)"):
@@ -412,14 +476,6 @@ def _decide(s, t, check, write, today=None):
         a = "address_update"
         p = {**d, "city": s["city"]}
     else:
-        hour = re.search(r"\b(1[0-2]|[1-9])(?::[0-5]\d)?\s*(am|pm)\b", x)
-        if hour:
-            clock = int(hour[1]) % 12 + 12 * (hour[2] == "pm")
-            if clock < 6 or clock >= 22:
-                return L[4]
-            x += " " + (
-                "morning" if clock < 12 else "afternoon" if clock < 17 else "evening"
-            )
         # Resolve one unambiguous weekday, or reject conflicting and expired dates.
         weekdays = (
             "monday",
@@ -433,57 +489,26 @@ def _decide(s, t, check, write, today=None):
         named = [
             k for k, day_name in enumerate(weekdays) if has(r"\b" + day_name + r"\b")
         ]
-        dates = re.findall(
-            r"day after tomorrow|tomorrow|today|\b(?:kal|parso|aaj)\b|आज|कल|परसों|நாளை மறுநாள்|நாளை மறுதினம்|நாளை|இன்று|\d{4}-\d{2}-\d{2}",
-            x,
-        )
         if (
-            len(named) + len(dates) > 1
+            ambiguous
+            or len(named) + len(days) + len(dates) > 1
             or has(
-                r"yesterday|last week|next week|sunday|रविवार|ஞாயிறு|night|tonight|midnight|रात|இரவு|don't deliver|do not deliver|not tomorrow|next (?:mon|tue|wed|thu|fri|sat|sun)|not (?:in the )?(?:morning|evening|afternoon)|\b\d{1,2}/\d{1,2}\b"
+                r"yesterday|last week|next week|sunday|रविवार|ஞாயிறு|night|tonight|midnight|रात|இரவு|రాత్రి|don't deliver|do not deliver|not tomorrow|next (?:mon|tue|wed|thu|fri|sat|sun)|not (?:in the )?(?:morning|evening|afternoon)|\b\d{1,2}/\d{1,2}\b"
             )
-            or len(
-                re.findall(
-                    r"morning|afternoon|evening|सुबह|शाम|दोपहर|காலை|மதியம்|மாலை|subah|shaam|dopahar",
-                    x,
-                )
-            )
-            > 1
         ):
             return invalid_day()
-        day = (
-            3
-            if has(r"in (?:3|three) days|तीन दिन बाद|மூன்று நாட்கள் கழித்து|మూడు రోజుల తర్వాత")
-            else 2
-            if has(
-                "day after tomorrow|in (?:two|2) days|ఎల్లుండి|ellundi|parso|परसों|நாளை மறுநாள்|நாளை மறுதினம்|மறுநாள்|naalai marunaal"
-            )
-            else 1
-            if has("tomorrow|\\bkal\\b|कल|நாளை|naalai|tomorow|tmrw|రేపు|repu")
-            else 0
-            if has("today|\\baaj\\b|आज|இன்று|ఇవాళ|ఈ రోజు|ivala")
-            else None
-        )
-        slot = (
-            "morning"
-            if has("morning|subah|सुबह|காலை|kaalai|ఉదయం|udayam")
-            else "afternoon"
-            if has("afternoon|dopahar|dopaher|dopehar|दोपहर|மதியம்|మధ్యాహ్నం")
-            else "evening"
-            if has("evening|shaam|sham|शाम|மாலை|maalai|సాయంత్రం|saayantram")
-            else None
-        )
+        day = days[0] if days else None
+        slot = next(iter(slots), None)
         if named:
             day = (named[0] - today.weekday()) % 7
         draft = s.setdefault("slot_draft", {})
         if day is not None:
             draft["date"] = (today + timedelta(days=day)).isoformat()
-        iso = re.search(r"\d{4}-\d{2}-\d{2}", t)
-        if iso:
-            draft["date"] = iso[0]
+        if dates:
+            draft["date"] = dates[0]
         if slot:
             draft["slot"] = slot
-        if day is None and not slot and not iso:
+        if day is None and not slot and not dates:
             intent = route(x)
             if intent == "human":
                 return human()
