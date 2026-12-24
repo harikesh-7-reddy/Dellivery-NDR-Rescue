@@ -52,4 +52,12 @@ Polling was selected from the two permitted ingestion options. There is no webho
 
 The two evaluator schemas remain unchanged. The desk and customer client also send an optional Idempotency-Key header for mutations. A message_id body field is accepted where the header is absent. Reuse the same ID only when retrying the same intent. The same text with a new ID is a new turn. Without an ID, identical free-text requests cannot be distinguished reliably. Terminal-state and carrier deduplication still protect write-backs. Headers are scoped by case and customer or operator role. A conflicting reuse returns 409. Scoped chat tokens never authorize the operator view.
 
+While a write is queued, repeating its confirmation before the retry time
+returns HTTP 503 and leaves the scheduled attempt in place. A different
+request ID cannot trigger that job and returns HTTP 409. After success, the
+original ID and body replay the stored reply. A rejected ID cannot claim
+the result of a later action. Send STOP as a new turn to cancel queued
+delivery changes for the same customer and tenant. Local suppression takes
+effect even if the carrier is unavailable.
+
 Login uses the existing operator token, returns an HttpOnly cookie with eight-hour expiry and honors server-side logout. A login source is limited to ten attempts per minute within the running process. Public self-registration and separate evaluator identities are outside the supplied brief. The deployment is private. After an owner-approved change, an external evaluator would supply the sandbox key and opaque conversation ID to the two competition routes.

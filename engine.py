@@ -8,7 +8,7 @@ import requests
 from agent import TEXT, initial, step, valid_date, IST
 from policy import DEFAULT, wants_stop, COMMERCIAL
 from storage import database, digest, phone_key
-from tms import TMS
+from tms import RetryLater, TMS
 import voice
 
 log = logging.getLogger("ndr")
@@ -205,6 +205,7 @@ def suppress(s, c):
     ).fetchall():
         old, m = store().dec(r["state"]), store().dec(r["messages"])
         old.update(status="opt_out", pending=None, voice_number=None)
+        old.pop("pending_request", None)
         record(old, "Customer opted out")
         c.execute("DELETE FROM jobs WHERE id=?", (old["id"],))
         if old["id"] != s["id"]:
@@ -219,6 +220,10 @@ def dispatch(i):
         job = c.execute("SELECT * FROM jobs WHERE id=?", (i,)).fetchone()
     if not job:
         return None
+    # A second worker or a customer replay may have waited behind a failed send.
+    # Recheck the persisted deadline here, under the customer lock.
+    if job["due"] > time.time():
+        raise HTTPException(503, "Carrier unavailable. Action safely queued.")
     a = job["action"]
     payload, reply = store().dec(job["payload"])
     try:
@@ -245,13 +250,17 @@ def dispatch(i):
         )
         with db() as c:
             if permanent:
+                s.pop("pending_request", None)
                 if a != "opt_out":
                     s.update(status="human", pending=None)
                 c.execute("DELETE FROM jobs WHERE id=?", (i,))
             else:
+                delay = min(900, 15 * 2 ** min(6, job["attempts"]))
+                if isinstance(err, RetryLater):
+                    delay = max(delay, err.seconds)
                 c.execute(
                     "UPDATE jobs SET attempts=attempts+1,due=? WHERE id=?",
-                    (time.time() + min(900, 15 * 2 ** min(6, job["attempts"])), i),
+                    (time.time() + delay, i),
                 )
             store().save(s, m, c)
         raise HTTPException(
@@ -328,6 +337,8 @@ def process(i, text, request_id=None):
             if s["status"] != "syncing":
                 raise HTTPException(409, "Action requires review")
         if s["status"] == "syncing" and not wants_stop(text):
+            if receipt and receipt[1] != s.get("pending_request"):
+                raise HTTPException(409, "A different carrier action is pending")
             if text.strip().casefold() != m[-1]["text"].strip().casefold():
                 raise HTTPException(409, "Carrier action pending review")
             return replies(dispatch(i))
@@ -376,13 +387,15 @@ def process(i, text, request_id=None):
         )
         record(s, "Requested · " + a)
         with db() as c:
-            if receipt:
-                remember(c, receipt, None)
-                s["pending_request"] = receipt[1]
             if a == "opt_out":
                 suppress(s, c)
             else:
                 s.update(status="syncing", outcome=None)
+            # Replace any stale association from a prior, rejected action.
+            s.pop("pending_request", None)
+            if receipt:
+                remember(c, receipt, None)
+                s["pending_request"] = receipt[1]
             c.execute(
                 "INSERT INTO jobs(id,action,payload,token,due) VALUES(?,?,?,?,?)",
                 (i, a, store().enc([p, reply]), token, time.time()),

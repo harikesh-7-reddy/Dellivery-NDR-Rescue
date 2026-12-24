@@ -19,3 +19,11 @@ deterministic agent and the browser runner, exercised the local evaluator with
 a simulated carrier, and replayed the private fixtures offline. No customer
 records or credentials are included in the change. See
 [the multilingual QA notes](docs/qa-2026-12-23.md) for scope and limitations.
+
+## 24 December 2026
+
+ChatGPT Codex reproduced duplicate retry and stale receipt failures, changed
+the delivery queue and carrier client, and wrote ten regression tests. It
+ran the local suite, a separate process restart check with a simulated
+carrier, and the offline pilot. [Reliability QA](docs/qa-2026-12-24.md)
+records the results and remaining release checks.

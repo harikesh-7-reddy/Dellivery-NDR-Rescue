@@ -1,7 +1,33 @@
 import requests, random, re, time, threading, hashlib
 from collections import defaultdict, deque
+from email.utils import parsedate_to_datetime
+from math import ceil
 
 BASE = "https://d2fx6o52qv8n2b.cloudfront.net"
+
+
+class RetryLater(RuntimeError):
+    """Return a carrier cooldown to the outbox without sleeping under a lock."""
+
+    def __init__(self, seconds):
+        super().__init__("Carrier requested a later retry")
+        self.seconds = seconds
+
+
+def retry_after(value):
+    """Read Retry-After as seconds or an HTTP date, ignoring invalid hints."""
+    value = value.strip()
+    if not value:
+        return None
+    if re.fullmatch(r"[0-9]{1,10}", value):
+        return int(value)
+    try:
+        deadline = parsedate_to_datetime(value)
+        if deadline.tzinfo is not None:
+            return max(0, ceil(deadline.timestamp() - time.time()))
+    except (ValueError, TypeError, OverflowError, OSError):
+        pass
+    return None
 
 
 class TMS:
@@ -46,10 +72,15 @@ class TMS:
                 )
                 if 300 <= r.status_code < 400:
                     raise RuntimeError("Unexpected TMS redirect")
-                if r.status_code == 429:
-                    delay = r.headers.get("Retry-After", "")
-                    time.sleep(float(delay) if delay.isdigit() else 2**attempt)
-                    continue
+                if r.status_code in (429, 503):
+                    delay = retry_after(r.headers.get("Retry-After", ""))
+                    if r.status_code == 429 and not delay:
+                        delay = 2**attempt
+                    if delay is not None:
+                        if delay > 16 or attempt == 5:
+                            raise RetryLater(delay)
+                        time.sleep(delay)
+                        continue
                 if r.status_code < 500:
                     r.raise_for_status()
                     return r.json() if r.content else {}
