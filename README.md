@@ -4,9 +4,31 @@ A FastAPI service that helps the delivery desk contact customers after a failed 
 
 ## Start on Windows
 
-Extract the private ZIP. In its NDR-Rescue folder, run `py -3.12 upgrade_ndr_rescue.py` from the computer authorized for the existing private Fly application. The updater tests the code, validates the Singapore volume, snapshots it and redeploys the same application. It preserves cloud credentials and does not create a new service. See DEPLOYMENT_GUIDE.md before running it. The current production login uses the existing operator token in `%USERPROFILE%\.ndr-rescue\operator-token.txt` or the existing deployment settings. No universal login exists.
+For a fresh clone, open Command Prompt in the repository. These commands
+use synthetic data and a new temporary database. Python 3.12 is recommended.
 
-For a local test use `setup.cmd`, then enter the local token from `%USERPROFILE%\.ndr-rescue\inbox-local\operator-token.txt`. This local demo is separate from Fly. Run `py -3.12 upgrade_ndr_rescue.py --check` for QA only. Python 3.12 is recommended. Use the first install with network access to obtain dependencies.
+~~~bat
+py -3.12 -m venv .venv
+call .venv\Scripts\activate.bat
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -q
+python -m playwright install --only-shell chromium
+python browser_tests.py
+~~~
+
+**Test login** — There is no shared operator password. For an interactive
+demo in the activated environment, run the following in Command Prompt.
+Keep the window open. Copy the generated token only into the local sign-in
+form at http://127.0.0.1:8000. This demo uses a fresh database on each run.
+
+~~~bat
+python local_demo.py
+~~~
+
+The [live inbox](https://ndr-rescue-cc19017d2810.fly.dev/) requires operator
+authorization. Judges can use the two evaluator routes with their own sandbox
+key as described in [API documentation](API_DOCUMENTATION.md). See
+[release status](PROJECT_STATUS.md) before deploying from an authorized PC.
 
 In Demo choose the reason and language, optionally set a customer alias and brand in the sliders menu, then choose New demo. Try “I am at work, come tomorrow evening” on a day when tomorrow is allowed. Correct it to “actually morning”, then confirm. Refresh the timeline. Use a new chat for STOP or takeover. Only sandbox confirmations can change external test records. The Analytics page separates workspaces and labels estimated costs.
 
@@ -19,14 +41,12 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python -m playwright install --only-shell chromium
-python run_tests.py
-export ADMIN_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(36))')"
-export APP_SECRET="$(python -c 'import secrets; print(secrets.token_urlsafe(48))')"
-export ENABLE_EVAL=true PUBLIC_MODE=false
-python server.py
+python -m unittest discover -q
+python browser_tests.py
+python local_demo.py
 ```
 
-Save these generated values privately before stopping the process. Changing APP_SECRET prevents database decryption. The manual server reads process variables. Docker Compose loads .env. Use .env.example as a schema only. Production needs requirements.txt, one process, persistent DB_PATH and HTTPS. See DEPLOYMENT_GUIDE.md.
+The demo discards its temporary database on exit. For a persistent deployment use server.py and save the generated secrets privately. Changing APP_SECRET prevents database decryption. The manual server reads process variables. Docker Compose loads .env. Use .env.example as a schema only. Production needs requirements.txt, one process, persistent DB_PATH and HTTPS. See DEPLOYMENT_GUIDE.md.
 
 ## Tests and data
 

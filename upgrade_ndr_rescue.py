@@ -1,4 +1,4 @@
-"""Private in-place upgrade. No app, volume, tenant, secret or demo creation on Fly."""
+"""In-place upgrade. No app, volume, tenant, secret or demo creation on Fly."""
 
 import argparse, getpass, json, os, re, secrets, shutil, subprocess, sys, tempfile, time, venv, zipfile
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 APP = "ndr-rescue-cc19017d2810"
 URL = "https://" + APP + ".fly.dev"
 REGION = "sin"
-RELEASE = "inbox-v2"
+RELEASE = "inbox-v2.1"
 ROOT = Path(__file__).resolve().parent
 HOME = Path.home() / ".ndr-rescue"
 ZIP = "Dellivery_NDR_Rescue_Complete_Upgrade.zip"
@@ -167,7 +167,7 @@ def operator():
     return getpass.getpass("Existing operator token (hidden, not saved): ").strip()
 
 
-def smoke(url, token, upgraded=True, baseline=None):
+def smoke(url, token, upgraded=True, baseline=None, *, public_eval=False):
     require(url == URL, "Refusing a different host")
     import requests
 
@@ -184,16 +184,16 @@ def smoke(url, token, upgraded=True, baseline=None):
         health.status_code == 200 and health.json().get("ok"), "Health check failed"
     )
     require(
-        health.json().get("public_eval") is False,
-        "Evaluation visibility is not private. Check the existing configuration.",
+        health.json().get("public_eval") is public_eval,
+        "Evaluator access differs from the expected mode. No visibility changes allowed.",
     )
     require(get("/api/overview").status_code == 401, "Operator protection failed")
     require(
         requests.post(
             URL + "/api/eval/conversations", json={}, allow_redirects=False, timeout=30
         ).status_code
-        in (401, 404),
-        "Evaluator routes are not private",
+        in ((422,) if public_eval else (401, 404)),
+        "Unexpected evaluator access or validation response",
     )
     overview = get("/api/overview?workspace=sandbox", True)
     require(
@@ -291,7 +291,7 @@ def snapshot(fly, vid):
     raise RuntimeError("No completed new snapshot. Deployment was not started.")
 
 
-def remote_config(fly):
+def remote_config(fly, *, public_eval=False):
     import tomllib
 
     raw = execute([fly, "config", "show", "--toml", "-a", APP], True)
@@ -312,7 +312,7 @@ def remote_config(fly):
     env = cfg.get("env", {})
     require(
         env.get("DB_PATH", "/data/rescue.db") == "/data/rescue.db"
-        and str(env.get("PUBLIC_MODE", "false")).lower() != "true",
+        and str(env.get("PUBLIC_MODE", "false")).lower() in ("true", "false"),
         "Unsafe deployment configuration",
     )
     require(
@@ -326,16 +326,25 @@ def remote_config(fly):
         not cfg.get("build", {}).get("image"),
         "Expected a Dockerfile build, not a fixed image",
     )
+    # Fly secrets may supply visibility flags absent from TOML.
+    # smoke() independently verifies the running service before snapshotting.
+    if "PUBLIC_MODE" in env:
+        require(
+            (str(env["PUBLIC_MODE"]).lower() == "true") == public_eval,
+            "Configured evaluator visibility differs from the expected mode",
+        )
+    if public_eval and "ENABLE_EVAL" in env:
+        require(str(env["ENABLE_EVAL"]).lower() == "true", "Evaluator is disabled")
     return raw
 
 
-def deploy(root, token):
+def deploy(root, token, *, public_eval=False):
     fly = cli()
     vid = volume(fly)
-    config = remote_config(fly)
-    before = smoke(URL, token, False)
+    config = remote_config(fly, public_eval=public_eval)
+    before = smoke(URL, token, False, public_eval=public_eval)
     print(
-        "Validated existing private Singapore app and",
+        "Validated existing Singapore app and",
         before["total"],
         "sandbox cases.",
     )
@@ -379,7 +388,7 @@ def deploy(root, token):
             cwd=stage,
         )
     require(volume(fly) == vid, "Verify the original volume before proceeding")
-    after = smoke(URL, token, True, before)
+    after = smoke(URL, token, True, before, public_eval=public_eval)
     print("Verified", after["total"], "sandbox records and the private workspace.")
     print("Verified URL", URL)
 
@@ -393,13 +402,17 @@ def main():
         "--verify", action="store_true", help="Read-only checks of the upgraded site"
     )
     group.add_argument("--local", action="store_true", help="Run a private local demo")
+    parser.add_argument(
+        "--expect-public-eval", action="store_true",
+        help="Require already-public evaluator routes. Never change visibility.",
+    )
     opts = parser.parse_args()
     root = project()
     os.chdir(root)
     os.umask(0o077)
     bootstrap(root)
     if opts.verify:
-        smoke(URL, operator())
+        smoke(URL, operator(), public_eval=opts.expect_public_eval)
         print("Verified URL", URL)
         return
     ensure_browser()
@@ -428,7 +441,7 @@ def main():
         print("Local demo http://127.0.0.1:8000 · Token file", token, flush=True)
         execute([sys.executable, "server.py"])
         return
-    deploy(root, operator())
+    deploy(root, operator(), public_eval=opts.expect_public_eval)
 
 
 if __name__ == "__main__":

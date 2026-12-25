@@ -60,4 +60,4 @@ the result of a later action. Send STOP as a new turn to cancel queued
 delivery changes for the same customer and tenant. Local suppression takes
 effect even if the carrier is unavailable.
 
-Login uses the existing operator token, returns an HttpOnly cookie with eight-hour expiry and honors server-side logout. A login source is limited to ten attempts per minute within the running process. Public self-registration and separate evaluator identities are outside the supplied brief. The deployment is private. After an owner-approved change, an external evaluator would supply the sandbox key and opaque conversation ID to the two competition routes.
+Login uses the existing operator token, returns an HttpOnly cookie with eight-hour expiry and honors server-side logout. A login source is limited to ten attempts per minute within the running process. Public self-registration and separate evaluator identities are outside the supplied brief. The operator workspace requires authentication. When /health reports public_eval=true, evaluators supply their own sandbox key and AWB to start a conversation, then use its opaque ID for messages. Keep keys and chat links private.

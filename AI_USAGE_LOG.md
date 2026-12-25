@@ -27,3 +27,11 @@ the delivery queue and carrier client, and wrote ten regression tests. It
 ran the local suite, a separate process restart check with a simulated
 carrier, and the offline pilot. [Reliability QA](docs/qa-2026-12-24.md)
 records the results and remaining release checks.
+
+## 25 December 2026
+
+ChatGPT Codex checked the live login page and health response, added an
+explicit check for an already-public evaluator, updated setup and release
+instructions, and prepared a disposable local demo. It tested the release
+checks against a local FastAPI instance and ran the offline pilot. See
+[release status](PROJECT_STATUS.md) for the outstanding Windows and Fly checks.

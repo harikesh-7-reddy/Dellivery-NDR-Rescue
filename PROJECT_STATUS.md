@@ -1,8 +1,23 @@
-# Release checkpoint · inbox-v2
+# Release candidate inbox-v2.1 · 25 December 2026
 
-Local QA passed 84 register entries, with zero failures and five blocked checks. The aggregate fixtures contain 300 conversation cases and 2,000 events. See TEST_CASES.csv and TEST_REPORT.md.
+The live homepage displayed the operator sign-in form. Its health endpoint
+reported inbox-v2 and public evaluation enabled before this update.
+The candidate adds a check for that existing access mode without changing it.
+The updater verifies that anonymous operator access stays blocked.
 
-The existing site at https://ndr-rescue-cc19017d2810.fly.dev/ responded successfully on 21 December 2026. Operator and evaluator routes were private. This workspace had no authenticated Fly CLI or operator token. No hosted deployment changes were made. No new hosting application or volume was requested.
+| Check | Result for the candidate |
+| --- | --- |
+| Python unit and API tests | 106 passed, including four new release tests |
+| Offline conversations | 300 matched out of 300 |
+| NDR replay | 2,000 imported, four duplicates suppressed, two malformed records skipped |
+| Browser automation | Pending on Windows. The build environment lacked Chromium and the download was blocked. |
+| Deployment and full live sandbox replay | Pending on the authorized machine |
 
-Run `py -3.12 upgrade_ndr_rescue.py` on the authorized computer. It runs local QA, checks the existing Singapore target, verifies a completed snapshot, updates the current application and performs authenticated read-only checks. No public mode change. Live voice, native Windows, cloud Docker runtime and anonymous evaluator checks remain open. The owner controls publication, submission and maintaining service through 31 January 2027.
+The local release tests exercise private, disabled and public evaluator
+routes using FastAPI with temporary SQLite storage. They also check that a
+visibility mismatch stops the update before a snapshot. The Fly CLI is
+simulated in the deployment test. Live carrier writes were excluded.
 
+See [deployment steps](DEPLOYMENT_GUIDE.md), [recovery tests](docs/qa-2026-12-24.md)
+and [final checks](SUBMISSION_CHECKLIST.md). Keep the application accessible
+through 31 January 2027.

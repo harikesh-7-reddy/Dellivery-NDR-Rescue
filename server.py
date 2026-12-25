@@ -152,7 +152,7 @@ def home():
 def health():
     with db() as c:
         c.execute("SELECT 1")
-    return {"ok": True, "public_eval": bool(PUBLIC and EVAL), "release": "inbox-v2"}
+    return {"ok": True, "public_eval": bool(PUBLIC and EVAL), "release": "inbox-v2.1"}
 
 
 @app.post("/api/login")
